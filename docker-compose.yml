@@ -1,0 +1,21 @@
+services:
+  mcrdb:
+    build: .
+    image: mcrdb:latest
+    container_name: mcrdb
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      # Databases live on a read-only volume, never inside the image.
+      MCRDB_DATA_DIR: /data
+      # API key enforcement (see middleware.ts):
+      #   0 = public read-only API (default here, matches the browser frontend)
+      #   1 = require a key; then also set API_KEYS below
+      API_KEY_REQUIRED: "0"
+      # API_KEYS: "key1,key2"
+    volumes:
+      # Host directory holding proteins.sqlite / genomes.sqlite / mmseqs_index.sqlite.
+      # Override with MCRDB_HOST_DATA_DIR; defaults to /srv/mcrdb/data on the server.
+      - ${MCRDB_HOST_DATA_DIR:-/srv/mcrdb/data}:/data:ro
+    restart: unless-stopped

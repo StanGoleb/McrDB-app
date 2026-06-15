@@ -39,3 +39,19 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# large source-data SQLite databases (distributed out-of-band, not via git)
+public/data/api/*.sqlite
+# SQLite runtime sidecar files — must never be committed
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite-journal
+*.sqlite.tmp
+
+# locally-mounted HPC server data (sshfs) is mounted OUTSIDE the repo
+# (~/serwer_HPC2); keep this ignore as a safety net in case it is ever
+# re-mounted inside the project.
+/SERWER_HPC2/
+
+# scratch
+/tmp/
