@@ -1,0 +1,30 @@
+# Build artifacts & deps (reinstalled/rebuilt in the image)
+node_modules
+.next
+out
+build
+
+# The multi-GB SQLite databases must NEVER be copied into the image —
+# they are provided at runtime via the /data volume (MCRDB_DATA_DIR).
+public/data/api/*.sqlite
+public/data/api/*.sqlite-shm
+public/data/api/*.sqlite-wal
+public/data/api/*.sqlite-journal
+
+# VCS / local / scratch
+.git
+.gitignore
+tmp
+SERWER_HPC2
+serwer_HPC2
+
+# Env & secrets
+.env*
+
+# Editor / OS noise
+.vscode
+.DS_Store
+npm-debug.log*
+
+# Docs not needed at build time
+*.md
