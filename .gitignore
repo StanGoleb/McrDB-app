@@ -55,3 +55,7 @@ public/data/api/*.sqlite
 
 # scratch
 /tmp/
+
+# python bytecode cache
+__pycache__/
+*.pyc
