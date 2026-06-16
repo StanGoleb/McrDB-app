@@ -91,38 +91,47 @@
 }
 
 .dark {
-  --background: oklch(0.039 0 0);
-  --foreground: oklch(0.98 0 0);
-  --card: oklch(0.149 0 0);
-  --card-foreground: oklch(0.98 0 0);
-  --popover: oklch(0.039 0 0);
-  --popover-foreground: oklch(0.98 0 0);
-  --primary: oklch(0.578 0.333 262);
-  --primary-foreground: oklch(0.039 0 0);
-  --secondary: oklch(0.149 0 0);
-  --secondary-foreground: oklch(0.98 0 0);
-  --muted: oklch(0.149 0 0);
-  --muted-foreground: oklch(0.639 0 0);
-  --accent: oklch(0.149 0 0);
-  --accent-foreground: oklch(0.98 0 0);
-  --destructive: oklch(0.306 0.188 0);
+  /* Softer, modern dark theme: a lifted near-black with a faint cool tint and
+     visibly distinct card/border layers (the old values were near-pure black
+     with card == border, so panels and edges were invisible). */
+  --background: oklch(0.21 0.012 264);
+  --foreground: oklch(0.97 0 0);
+  --card: oklch(0.255 0.012 264);
+  --card-foreground: oklch(0.97 0 0);
+  --popover: oklch(0.255 0.012 264);
+  --popover-foreground: oklch(0.97 0 0);
+  --primary: oklch(0.62 0.19 264);
+  --primary-foreground: oklch(0.98 0 0);
+  --secondary: oklch(0.27 0.012 264);
+  --secondary-foreground: oklch(0.97 0 0);
+  --muted: oklch(0.27 0.012 264);
+  --muted-foreground: oklch(0.72 0.02 264);
+  --accent: oklch(0.31 0.014 264);
+  --accent-foreground: oklch(0.97 0 0);
+  --destructive: oklch(0.46 0.19 22);
   --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.149 0 0);
-  --input: oklch(0.149 0 0);
-  --ring: oklch(0.831 0 0);
+  --border: oklch(0.33 0.014 264);
+  --input: oklch(0.31 0.014 264);
+  --ring: oklch(0.62 0.19 264);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.039 0 0);
-  --sidebar-foreground: oklch(0.98 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar: oklch(0.235 0.012 264);
+  --sidebar-foreground: oklch(0.97 0 0);
+  --sidebar-primary: oklch(0.62 0.19 264);
   --sidebar-primary-foreground: oklch(0.98 0 0);
-  --sidebar-accent: oklch(0.149 0 0);
-  --sidebar-accent-foreground: oklch(0.98 0 0);
-  --sidebar-border: oklch(0.149 0 0);
-  --sidebar-ring: oklch(0.831 0 0);
+  --sidebar-accent: oklch(0.31 0.014 264);
+  --sidebar-accent-foreground: oklch(0.97 0 0);
+  --sidebar-border: oklch(0.33 0.014 264);
+  --sidebar-ring: oklch(0.62 0.19 264);
+}
+
+/* Zebra striping for every data table (shadcn Table). :where() keeps specificity
+   at zero so row hover and selection styles still win. */
+:where([data-slot="table-body"]) tr:nth-child(even) {
+  background-color: color-mix(in oklch, var(--muted) 55%, transparent);
 }
 
 @layer base {
