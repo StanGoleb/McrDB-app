@@ -1,0 +1,48 @@
+import { NextResponse } from 'next/server'
+import { getDb, clampPage, clampPageSize } from '@/lib/server/db'
+import { ALLOWED_SORT_COLUMNS } from '@/lib/server/targets'
+import { compileQuery, type Condition } from '@/lib/server/query'
+
+function stripPidentQcov(row: any) {
+  const { mcrdb_pident, mcrdb_qcov, ...rest } = row
+  return rest
+}
+
+// Unified query/listing endpoint. Body:
+//   { conditions: Condition[], page, pageSize, sortBy, sortDir, idsOnly? }
+// Returns { items, total } (paginated) or { ids, total } when idsOnly is true
+// (used by the bulk actions to act on the whole filtered set).
+export async function POST(request: Request) {
+  try {
+    const body = await request.json().catch(() => ({}))
+    const conditions: Condition[] = Array.isArray(body.conditions) ? body.conditions : []
+    const { sql: whereSql, params } = compileQuery(conditions)
+
+    const db = getDb('proteins')
+
+    const totalRow = db.prepare(`SELECT COUNT(*) AS cnt FROM proteins WHERE ${whereSql}`).get(...params)
+    const total = totalRow ? Number(totalRow.cnt ?? 0) : 0
+
+    if (body.idsOnly) {
+      const rows = db.prepare(`SELECT mcrdb_id FROM proteins WHERE ${whereSql}`).all(...params) as Array<{ mcrdb_id: string }>
+      return NextResponse.json({ ids: rows.map((r) => r.mcrdb_id), total })
+    }
+
+    const page = clampPage(body.page)
+    const pageSize = clampPageSize(body.pageSize)
+    const offset = (page - 1) * pageSize
+
+    const sortBy = typeof body.sortBy === 'string' ? body.sortBy : null
+    const sortDir = String(body.sortDir || '').toLowerCase() === 'desc' ? 'DESC' : 'ASC'
+
+    let sql = `SELECT * FROM proteins WHERE ${whereSql}`
+    if (sortBy && ALLOWED_SORT_COLUMNS.has(sortBy)) sql += ` ORDER BY ${sortBy} ${sortDir}`
+    sql += ' LIMIT ? OFFSET ?'
+
+    const rows = db.prepare(sql).all(...params, pageSize, offset)
+    return NextResponse.json({ items: rows.map(stripPidentQcov), total })
+  } catch (err: any) {
+    console.error('proteins query route error', err)
+    return NextResponse.json({ error: String(err) }, { status: 500 })
+  }
+}
