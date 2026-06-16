@@ -19,13 +19,13 @@ function readParam(value: string | string[] | undefined) {
 }
 
 function formatValue(value: any) {
-  if (value === null || value === undefined || value === '') return '—'
+  if (value === null || value === undefined || value === '') return '-'
   return String(value)
 }
 
 function renderSequence(value: any) {
   const text = formatValue(value)
-  if (text === '—') return text
+  if (text === '-') return text
   if (text.length <= 120) return text
   return `${text.slice(0, 120)}…`
 }
@@ -169,7 +169,7 @@ export default function ProteinDetailsPage() {
               {summaryFields.map(([label, value]) => (
                 <div key={label} className="rounded border border-border p-3">
                   <div className="text-xs uppercase tracking-wide text-muted-foreground">{label}</div>
-                  {label === 'Assembly accession' && formatValue(value) !== '—' ? (
+                  {label === 'Assembly accession' && formatValue(value) !== '-' ? (
                     <Link className="font-mono text-primary underline-offset-4 hover:underline break-all" href={`/genomes/${encodeURIComponent(String(value))}`}>
                       {String(value)}
                     </Link>

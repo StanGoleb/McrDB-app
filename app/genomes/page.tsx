@@ -17,7 +17,7 @@ type GenomeRow = {
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100]
 
 function formatNumber(value: number | null) {
-  return value == null ? '—' : String(value)
+  return value == null ? '-' : String(value)
 }
 
 export default function GenomesPage() {
@@ -117,13 +117,13 @@ export default function GenomesPage() {
                         NCBI
                       </a>
                     ) : (
-                      '—'
+                      '-'
                     )}
                   </TableCell>
                   <TableCell>{formatNumber(row.n_contigs_total)}</TableCell>
                   <TableCell>{formatNumber(row.n_contigs_mcr)}</TableCell>
                   <TableCell>{formatNumber(row.n_contigs_coex)}</TableCell>
-                  <TableCell>{row.annotated_environment || '—'}</TableCell>
+                  <TableCell>{row.annotated_environment || '-'}</TableCell>
                 </TableRow>
               ))
             ) : (

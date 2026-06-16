@@ -137,7 +137,7 @@ export default function DataTable({ data, visibleColumns, total, pageIndex, page
     if (typeof onSelectionChange !== 'function') return
     // Report every selected id, not just the ones visible on the current page.
     // getRowId() is the row's protein_id (falling back to accession/index), so
-    // the keys of rowSelection are exactly the target ids to report — this keeps
+    // the keys of rowSelection are exactly the target ids to report - this keeps
     // cross-page selections from being silently dropped on pagination.
     const selectedTargets = Object.keys(rowSelection).filter((k) => rowSelection[k])
     onSelectionChange(selectedTargets)

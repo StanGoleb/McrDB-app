@@ -250,7 +250,7 @@ export async function GET(request: Request) {
     }
 
     // Default paginated listing (with optional facet filters: host, host_group,
-    // environment, year range — no family/subfamily selected).
+    // environment, year range - no family/subfamily selected).
     const hostsParam = url.searchParams.get('host')
     const hosts = hostsParam ? hostsParam.split(',').map((s) => s.trim()).filter(Boolean) : []
     const facet = buildFacetWhere(url)

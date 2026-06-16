@@ -89,30 +89,30 @@ export type ContigWithHits = {
 }
 
 function fmt(value: any) {
-  if (value === null || value === undefined || value === '') return '—'
+  if (value === null || value === undefined || value === '') return '-'
   return String(value)
 }
 
 function fmtNum(value: number | null | undefined, digits = 2) {
-  if (value === null || value === undefined) return '—'
+  if (value === null || value === undefined) return '-'
   const n = Number(value)
-  if (!Number.isFinite(n)) return '—'
+  if (!Number.isFinite(n)) return '-'
   return Number.isInteger(n) ? String(n) : n.toFixed(digits)
 }
 
 function fmtExp(value: number | null | undefined) {
-  if (value === null || value === undefined) return '—'
+  if (value === null || value === undefined) return '-'
   const n = Number(value)
-  if (!Number.isFinite(n)) return '—'
+  if (!Number.isFinite(n)) return '-'
   return n.toExponential(1)
 }
 
 function fmtSigned(value: number | null | undefined) {
-  if (value === null || value === undefined) return '—'
+  if (value === null || value === undefined) return '-'
   const n = Number(value)
-  if (!Number.isFinite(n)) return '—'
+  if (!Number.isFinite(n)) return '-'
   if (n > 0) return `+${n}`
-  if (n < 0) return `−${Math.abs(n)}`
+  if (n < 0) return `-${Math.abs(n)}`
   return '0'
 }
 
@@ -128,12 +128,12 @@ function geneClass(hit: ContigHit) {
   if (hit.is_mcr) return { label: 'mcr', className: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30' }
   if (hit.is_arg) return { label: 'arg', className: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30' }
   if (hit.is_mrg) return { label: 'mrg', className: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30' }
-  return { label: '—', className: 'bg-muted text-muted-foreground border-border' }
+  return { label: '-', className: 'bg-muted text-muted-foreground border-border' }
 }
 
 // Unified per-hit metrics, coalesced across the tool that produced the hit.
-// NOTE on scale: AMRFinder reports identity/coverage on a 0–100 scale, while
-// MetGeneDB (mmseqs fident/qcov) reports them as 0–1 fractions — normalise the
+// NOTE on scale: AMRFinder reports identity/coverage on a 0-100 scale, while
+// MetGeneDB (mmseqs fident/qcov) reports them as 0-1 fractions - normalise the
 // MetGeneDB values to percent so the "id % / qcov %" columns are consistent.
 function hitIdentity(h: ContigHit) {
   if (h.amr_pident != null) return h.amr_pident
@@ -176,7 +176,7 @@ function Badge({ children, title }: { children: React.ReactNode; title?: string 
 export default function ContigList({ contigs, assemblyKey }: { contigs: ContigWithHits[]; assemblyKey?: string }) {
   const firstId = contigs[0]?.contig_id
   // Controlled open state: auto-open the first contig only when the assembly
-  // changes — NOT on every contigs update (e.g. toggling "show all contigs"),
+  // changes - NOT on every contigs update (e.g. toggling "show all contigs"),
   // so the user's manual expand/collapse is preserved.
   const [open, setOpen] = React.useState<string[]>(firstId ? [firstId] : [])
   React.useEffect(() => {
@@ -250,7 +250,7 @@ export default function ContigList({ contigs, assemblyKey }: { contigs: ContigWi
                       <TableHead>id</TableHead>
                       <TableHead>type</TableHead>
                       <TableHead>subtype</TableHead>
-                      <TableHead className="text-right">start–end</TableHead>
+                      <TableHead className="text-right">start-end</TableHead>
                       <TableHead className="text-right">pident</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -260,7 +260,7 @@ export default function ContigList({ contigs, assemblyKey }: { contigs: ContigWi
                         <TableCell className="font-mono text-xs">{fmt(m.mge_id)}</TableCell>
                         <TableCell>{fmt(m.mge_type)}</TableCell>
                         <TableCell>{fmt(m.mge_subtype)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{fmt(m.start)}–{fmt(m.end)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{fmt(m.start)}-{fmt(m.end)}</TableCell>
                         <TableCell className="text-right tabular-nums">{fmt(m.pident)}</TableCell>
                       </TableRow>
                     ))}
@@ -281,7 +281,7 @@ export default function ContigList({ contigs, assemblyKey }: { contigs: ContigWi
                       <TableHead>name</TableHead>
                       <TableHead>transposon</TableHead>
                       <TableHead>family / class</TableHead>
-                      <TableHead className="text-right">start–end</TableHead>
+                      <TableHead className="text-right">start-end</TableHead>
                       <TableHead className="text-right">pident</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -290,8 +290,8 @@ export default function ContigList({ contigs, assemblyKey }: { contigs: ContigWi
                       <TableRow key={`${c.contig_id}-tn-${i}`}>
                         <TableCell className="font-mono text-xs">{fmt(t.name)}</TableCell>
                         <TableCell>{fmt(t.transposon)}</TableCell>
-                        <TableCell>{[t.family, t.class].filter(Boolean).join(' / ') || '—'}</TableCell>
-                        <TableCell className="text-right tabular-nums">{fmt(t.start)}–{fmt(t.end)}</TableCell>
+                        <TableCell>{[t.family, t.class].filter(Boolean).join(' / ') || '-'}</TableCell>
+                        <TableCell className="text-right tabular-nums">{fmt(t.start)}-{fmt(t.end)}</TableCell>
                         <TableCell className="text-right tabular-nums">{fmtNum(t.pident, 1)}</TableCell>
                       </TableRow>
                     ))}
@@ -334,7 +334,7 @@ export default function ContigList({ contigs, assemblyKey }: { contigs: ContigWi
                           </TableCell>
                           <TableCell className="font-medium" title={geneTitle(h)}>{fmt(h.gene_label)}</TableCell>
                           <TableCell className="text-xs" title={h.amr_subclass ?? ''}>
-                            {h.amr_class ? fmt(h.amr_class) : '—'}
+                            {h.amr_class ? fmt(h.amr_class) : '-'}
                           </TableCell>
                           <TableCell>
                             {h.protein_accession ? (
@@ -345,7 +345,7 @@ export default function ContigList({ contigs, assemblyKey }: { contigs: ContigWi
                               >
                                 {h.protein_accession}
                               </Link>
-                            ) : '—'}
+                            ) : '-'}
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground">{fmt(h.tool)}</TableCell>
                           <TableCell className="text-right tabular-nums">{fmt(h.hit_start)}</TableCell>
