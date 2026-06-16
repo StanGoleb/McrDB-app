@@ -208,10 +208,14 @@ export default function GenomeDetailsPage() {
           </div>
         )}
 
-        {contigsLoading ? (
+        {/* Keep ContigList mounted across reloads (e.g. toggling "show all
+            contigs") so the user's manual expand/collapse state is preserved
+            instead of snapping back open on every refetch. */}
+        {contigsLoading && (
           <div className="text-sm text-muted-foreground">Loading contigs…</div>
-        ) : contigs ? (
-          <ContigList contigs={contigs} />
+        )}
+        {contigs ? (
+          <ContigList contigs={contigs} assemblyKey={assemblyAcc} />
         ) : null}
       </section>
     </main>

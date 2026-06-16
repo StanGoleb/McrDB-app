@@ -126,6 +126,9 @@ export default function DataTable({ data, visibleColumns, total, pageIndex, page
     state: { sorting, rowSelection },
     onSortingChange: setSorting,
     onRowSelectionChange: setRowSelection,
+    // When sorting is lifted to the parent it is applied server-side over ALL
+    // filtered rows (then paginated); tell react-table not to re-sort the page.
+    manualSorting: typeof onSortingChange === 'function',
     getSortedRowModel: getSortedRowModel(),
     getCoreRowModel: getCoreRowModel(),
   })
@@ -178,7 +181,7 @@ export default function DataTable({ data, visibleColumns, total, pageIndex, page
           <TableBody>
             {table.getRowModel().rows?.length ? (
               table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id} data-state={row.getIsSelected() && "selected"} className={row.index % 2 === 0 ? "bg-slate-100/50 dark:bg-slate-800/50" : ""}>
+                <TableRow key={row.id} data-state={row.getIsSelected() && "selected"}>
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}

@@ -173,16 +173,23 @@ function Badge({ children, title }: { children: React.ReactNode; title?: string 
   )
 }
 
-export default function ContigList({ contigs }: { contigs: ContigWithHits[] }) {
+export default function ContigList({ contigs, assemblyKey }: { contigs: ContigWithHits[]; assemblyKey?: string }) {
+  const firstId = contigs[0]?.contig_id
+  // Controlled open state: auto-open the first contig only when the assembly
+  // changes — NOT on every contigs update (e.g. toggling "show all contigs"),
+  // so the user's manual expand/collapse is preserved.
+  const [open, setOpen] = React.useState<string[]>(firstId ? [firstId] : [])
+  React.useEffect(() => {
+    setOpen(firstId ? [firstId] : [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [assemblyKey])
+
   if (contigs.length === 0) {
     return <div className="text-sm text-muted-foreground">No contigs recorded for this assembly.</div>
   }
 
-  // Open the first contig by default so users see something without clicking.
-  const defaultOpen = contigs[0]?.contig_id
-
   return (
-    <Accordion type="multiple" defaultValue={defaultOpen ? [defaultOpen] : []} className="w-full">
+    <Accordion type="multiple" value={open} onValueChange={setOpen} className="w-full">
       {contigs.map((c) => {
         const nArg = c.hits.filter((h) => h.is_arg).length
         const nMrg = c.hits.filter((h) => h.is_mrg).length

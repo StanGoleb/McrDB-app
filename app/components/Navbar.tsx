@@ -11,16 +11,16 @@ export default function Navbar() {
                     <Link href="/">MCRDb</Link>
                 </li>
                 <li>
-                    <Link href="/">Browse</Link>
-                </li>
-                <li>
-                    <Link href="/download">Download</Link>
+                    <Link href="/table">Proteins</Link>
                 </li>
                 <li>
                     <Link href="/genomes">Genomes</Link>
                 </li>
                 <li>
                     <Link href="/table/collections">Collections</Link>
+                </li>
+                <li>
+                    <Link href="/download">Download</Link>
                 </li>
                 <li>
                     <Link href="/docs">Docs</Link>

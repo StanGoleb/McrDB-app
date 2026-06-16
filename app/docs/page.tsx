@@ -134,6 +134,7 @@ export default function DocsPage() {
 
   const toc: TocItem[] = [
     { id: "overview", label: "Dataset overview" },
+    { id: "filters", label: "Filters & search" },
     { id: "columns", label: "Column reference" },
   ]
 
@@ -195,6 +196,49 @@ export default function DocsPage() {
           </section>
 
           {/* API documentation removed to discourage automated scraping and heavy public usage. */}
+
+          <section id="filters" className="rounded-lg border border-primary/20 bg-card p-5">
+            <h2 className="text-base font-medium">Filters &amp; search</h2>
+            <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+              The proteins table can be narrowed with the filter panel and the search box. All
+              active filters combine with logical AND, and sorting and pagination apply across the
+              whole filtered result set (not just the current page).
+            </p>
+            <ul className="mt-3 space-y-2 text-sm text-muted-foreground leading-relaxed list-disc pl-5">
+              <li>
+                <span className="font-medium text-foreground">Family / Subfamily</span> — restrict to one or
+                more mcr families (e.g. <span className="font-mono">mcr-1</span>) or subfamilies
+                (<span className="font-mono">mcr-1.1</span>). With <span className="font-medium text-foreground">Show
+                only annotated</span> on, this matches the curated <span className="font-mono">mcrdb_mcr_*</span> call;
+                with it off, records are also matched on their closest homolog
+                (<span className="font-mono">mcrdb_closest_*</span>) and you can additionally require a minimum
+                identity / query-coverage to the closest reference (the similarity sliders).
+              </li>
+              <li>
+                <span className="font-medium text-foreground">Host group</span> — coarse biological category
+                (Human, Mammal, Bird, Fish, Invertebrate, Plant, Environment, …) derived from the normalized host.
+              </li>
+              <li>
+                <span className="font-medium text-foreground">Host</span> — the normalized species-level host
+                (e.g. <span className="font-mono">pig</span>, <span className="font-mono">chicken</span>), cleaned
+                from the raw NCBI value so spelling/case variants collapse to one entry.
+              </li>
+              <li>
+                <span className="font-medium text-foreground">Environment</span> — the hand-curated sample
+                category (Clinical / human, Animals, Food / food chain, Wastewater, …).
+              </li>
+              <li>
+                <span className="font-medium text-foreground">Collection year</span> — keep records whose parsed
+                collection year falls within the given range.
+              </li>
+              <li>
+                <span className="font-medium text-foreground">Search</span> — full-text search over organism,
+                strain, host, product name, country and subfamily. Terms are matched as prefixes and combined with
+                AND (e.g. <span className="font-mono">coli Peru</span> finds <em>E. coli</em> records from Peru).
+                Results populate the table; clear the box to return to the full listing.
+              </li>
+            </ul>
+          </section>
 
           <section id="columns" className="rounded-lg border border-primary/20 bg-card p-5">
             <div className="flex flex-col gap-1">
