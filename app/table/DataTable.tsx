@@ -41,7 +41,7 @@ export default function DataTable({ data, visibleColumns, total, pageIndex, page
   const columns = React.useMemo<ColumnDef<any>[]>(() => {
     const keys = (visibleColumns && visibleColumns.length > 0) ? visibleColumns : (data.length > 0 ? Object.keys(data[0]) : [])
     const cols = keys.map(k => {
-      if (k === 'protein_sequence' || k === 'query_sequence') {
+      if (k === 'src_protein_sequence' || k === 'mcrdb_query_sequence') {
         return {
           accessorKey: k,
           header: k,
@@ -53,15 +53,17 @@ export default function DataTable({ data, visibleColumns, total, pageIndex, page
           enableSorting: true,
         }
       }
-      if (k === 'protein_accession') {
+      // mcrdb_id and the source protein accession both link to the protein page (by stable id)
+      if (k === 'mcrdb_id' || k === 'src_protein_accession') {
         return {
           accessorKey: k,
           header: k,
           cell: (info: any) => {
             const val = info.getValue() as string
             if (!val) return ''
+            const id = info.row.original?.mcrdb_id ?? val
             return (
-              <Link className="text-primary underline-offset-4 hover:underline" href={`/proteins/${encodeURIComponent(String(val))}`}>
+              <Link className="text-primary underline-offset-4 hover:underline font-mono text-xs" href={`/proteins/${encodeURIComponent(String(id))}`}>
                 {val}
               </Link>
             )
@@ -69,7 +71,7 @@ export default function DataTable({ data, visibleColumns, total, pageIndex, page
           enableSorting: true,
         }
       }
-      if (k === 'assembly_accession') {
+      if (k === 'src_assembly_accession') {
         return {
           accessorKey: k,
           header: k,
@@ -118,8 +120,8 @@ export default function DataTable({ data, visibleColumns, total, pageIndex, page
 
   const table = useReactTable({
     data,
-    // Prefer `protein_id` as the stable primary key, fall back to `protein_accession` then index
-    getRowId: (row: any, index) => String(row.protein_id ?? row.protein_accession ?? index),
+    // Stable primary key = mcrdb_id, fall back to source accession then index
+    getRowId: (row: any, index) => String(row.mcrdb_id ?? row.src_protein_accession ?? index),
     columns,
     state: { sorting, rowSelection },
     onSortingChange: setSorting,

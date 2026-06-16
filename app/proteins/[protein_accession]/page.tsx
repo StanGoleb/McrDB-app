@@ -76,7 +76,7 @@ export default function ProteinDetailsPage() {
     return () => controller.abort()
   }, [proteinAcc])
 
-  const assemblyAcc = protein?.assembly_accession ? String(protein.assembly_accession) : ''
+  const assemblyAcc = protein?.src_assembly_accession ? String(protein.src_assembly_accession) : ''
 
   React.useEffect(() => {
     if (!assemblyAcc) {
@@ -111,21 +111,27 @@ export default function ProteinDetailsPage() {
 
   const summaryFields = protein
     ? [
-        ['Protein accession', protein.protein_accession],
-        ['Protein ID', protein.protein_id],
-        ['Product name', protein.product_name],
-        ['Organism', protein.organism],
-        ['Strain', protein.strain],
-        ['Country', protein.country],
-        ['Host', protein.host],
-        ['Environment', protein.annotated_environment],
-        ['Assembly accession', protein.assembly_accession],
-        ['MCR family', protein.mcr_family],
-        ['MCR subfamily', protein.mcr_subfamily],
-        ['Closest family', protein.closest_family],
-        ['Closest subfamily', protein.closest_subfamily],
-        ['Closest pident', protein.closest_pident],
-        ['Closest qcov', protein.closest_qcov],
+        ['MCRDB ID', protein.mcrdb_id],
+        ['MCR family', protein.mcrdb_mcr_family],
+        ['MCR subfamily', protein.mcrdb_mcr_subfamily],
+        ['Closest family', protein.mcrdb_closest_family],
+        ['Closest subfamily', protein.mcrdb_closest_subfamily],
+        ['Closest pident', protein.mcrdb_closest_pident],
+        ['Closest qcov', protein.mcrdb_closest_qcov],
+        ['Environment', protein.mcrdb_environment],
+        ['Host', protein.mcrdb_host_common],
+        ['Host group', protein.mcrdb_host_group],
+        ['Host (species)', protein.mcrdb_host_scientific],
+        ['Collection year', protein.mcrdb_collection_year],
+        ['Collection date', protein.mcrdb_collection_date_iso],
+        ['Organism', protein.src_organism],
+        ['Strain', protein.src_strain],
+        ['Country', protein.src_country],
+        ['Isolation source', protein.src_isolation_source],
+        ['Source protein accession', protein.src_protein_accession],
+        ['Nucleotide accession', protein.src_nucleotide_accession],
+        ['Assembly accession', protein.src_assembly_accession],
+        ['Raw host (NCBI)', protein.src_host],
       ]
     : []
 
@@ -177,11 +183,11 @@ export default function ProteinDetailsPage() {
             <div className="grid gap-4 md:grid-cols-2">
               <div className="rounded border border-border p-4">
                 <div className="text-xs uppercase tracking-wide text-muted-foreground mb-3">Protein sequence</div>
-                <div className="font-mono text-xs leading-5 break-all whitespace-pre-wrap">{renderSequence(protein.protein_sequence)}</div>
+                <div className="font-mono text-xs leading-5 break-all whitespace-pre-wrap">{renderSequence(protein.src_protein_sequence)}</div>
               </div>
               <div className="rounded border border-border p-4">
                 <div className="text-xs uppercase tracking-wide text-muted-foreground mb-3">Query sequence</div>
-                <div className="font-mono text-xs leading-5 break-all whitespace-pre-wrap">{renderSequence(protein.query_sequence)}</div>
+                <div className="font-mono text-xs leading-5 break-all whitespace-pre-wrap">{renderSequence(protein.mcrdb_query_sequence)}</div>
               </div>
             </div>
 

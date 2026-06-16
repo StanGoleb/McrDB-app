@@ -340,6 +340,12 @@ def main():
         out = sqlite3.connect(args.out)
         df.to_sql("proteins", out, if_exists="replace", index=False)
         out.execute("CREATE UNIQUE INDEX idx_mcrdb_id ON proteins(mcrdb_id)")
+        for col in ("src_protein_accession", "mcrdb_mcr_family", "mcrdb_mcr_subfamily",
+                    "mcrdb_closest_family", "mcrdb_closest_subfamily",
+                    "mcrdb_closest_pident", "mcrdb_closest_qcov",
+                    "src_country", "mcrdb_host_group", "mcrdb_host_common",
+                    "mcrdb_environment", "mcrdb_collection_year"):
+            out.execute(f"CREATE INDEX idx_{col} ON proteins({col})")
         link.to_sql("proteins_genome_link", out, if_exists="replace", index=False)
         out.execute("CREATE INDEX idx_link_pair ON proteins_genome_link(protein_accession, nucleotide_accession)")
         out.commit(); out.close()

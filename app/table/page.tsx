@@ -270,13 +270,13 @@ export default function TablePage() {
 
   function mergeExtraCols(items: any[], targetIdToQueryCols: Record<string, any>) {
     return (items || []).map((row: any) => {
-      const joinKey = row.protein_accession ?? row.protein_id
+      const joinKey = row.src_protein_accession ?? row.mcrdb_id
       const extraRaw = targetIdToQueryCols[joinKey]
       if (!extraRaw) return row
       const { target, ...extra } = extraRaw
       const { pident, qcov, ...rowRest } = row
       const keys = Object.keys(rowRest)
-      const idx = Math.max(keys.indexOf('closest_qcov'), keys.indexOf('closest_pident'))
+      const idx = Math.max(keys.indexOf('mcrdb_closest_qcov'), keys.indexOf('mcrdb_closest_pident'))
       const before = keys.slice(0, idx + 1)
       const after = keys.slice(idx + 1)
       return Object.assign(

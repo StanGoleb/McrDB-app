@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { getDb } from '@/lib/server/db'
 
 function stripPidentQcov(row: any) {
-  const { pident, qcov, ...rest } = row
+  const { mcrdb_pident, mcrdb_qcov, ...rest } = row
   return rest
 }
 
@@ -16,14 +16,18 @@ export async function GET(_request: Request, context: any) {
     }
 
     const db = getDb('proteins')
+    // The URL param is normally the stable mcrdb_id; also accept the canonical
+    // source accession and any cross-referenced source accession (dropped dup).
     const row = db
       .prepare(
         `SELECT *
          FROM proteins
-         WHERE protein_accession = ? OR protein_id = ?
+         WHERE mcrdb_id = ?
+            OR src_protein_accession = ?
+            OR mcrdb_source_protein_accessions LIKE ?
          LIMIT 1`,
       )
-      .get(proteinAcc, proteinAcc)
+      .get(proteinAcc, proteinAcc, `%"${proteinAcc}"%`)
 
     if (!row) {
       return NextResponse.json({ error: 'protein not found' }, { status: 404 })
