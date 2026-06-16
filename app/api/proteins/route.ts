@@ -52,6 +52,27 @@ function buildHostWhere(hosts: string[]) {
   }
 }
 
+// Faceted filters on normalized columns (independent of family/subfamily):
+// host_group, environment (multi-select), and a collection-year range.
+function buildFacetWhere(url: URL) {
+  const where: string[] = []
+  const params: any[] = []
+  const addIn = (param: string, col: string) => {
+    const raw = url.searchParams.get(param)
+    if (!raw) return
+    const vals = raw.split(',').map((s) => s.trim()).filter(Boolean)
+    if (vals.length === 1) { where.push(`${col} = ?`); params.push(vals[0]) }
+    else if (vals.length > 1) { where.push(`${col} IN (${vals.map(() => '?').join(',')})`); params.push(...vals) }
+  }
+  addIn('host_group', 'mcrdb_host_group')
+  addIn('environment', 'mcrdb_environment')
+  const ymin = Number(url.searchParams.get('year_min') || '')
+  const ymax = Number(url.searchParams.get('year_max') || '')
+  if (Number.isFinite(ymin) && ymin > 0) { where.push('mcrdb_collection_year >= ?'); params.push(ymin) }
+  if (Number.isFinite(ymax) && ymax > 0) { where.push('mcrdb_collection_year <= ?'); params.push(ymax) }
+  return { where, params }
+}
+
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url)
@@ -164,9 +185,10 @@ export async function GET(request: Request) {
       const allowedSortColumns = ALLOWED_SORT_COLUMNS
       const offset = (page - 1) * pageSize
 
+      const facet = buildFacetWhere(url)
       if (annotatedOnly) {
-        const where: string[] = [annotatedLineage.sql, hostWhere.sql].filter(Boolean)
-        const params: any[] = [...annotatedLineage.params, ...hostWhere.params]
+        const where: string[] = [annotatedLineage.sql, hostWhere.sql, ...facet.where].filter(Boolean)
+        const params: any[] = [...annotatedLineage.params, ...hostWhere.params, ...facet.params]
 
         if (!Number.isNaN(pidentMin) && pidentMin > 0) {
           where.push('mcrdb_closest_pident >= ?')
@@ -227,8 +249,20 @@ export async function GET(request: Request) {
       return NextResponse.json({ items, total })
     }
 
-    // Default paginated listing
-    const totalRow = db.prepare('SELECT COUNT(*) as cnt FROM proteins').get()
+    // Default paginated listing (with optional facet filters: host, host_group,
+    // environment, year range — no family/subfamily selected).
+    const hostsParam = url.searchParams.get('host')
+    const hosts = hostsParam ? hostsParam.split(',').map((s) => s.trim()).filter(Boolean) : []
+    const facet = buildFacetWhere(url)
+    const where: string[] = [...facet.where]
+    const params: any[] = [...facet.params]
+    if (hosts.length > 0) {
+      where.push(`mcrdb_host_common IN (${hosts.map(() => '?').join(',')})`)
+      params.push(...hosts)
+    }
+    const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''
+
+    const totalRow = db.prepare(`SELECT COUNT(*) as cnt FROM proteins ${whereSql}`).get(...params)
     const total = totalRow ? totalRow.cnt : 0
     const offset = (page - 1) * pageSize
 
@@ -236,14 +270,14 @@ export async function GET(request: Request) {
     const sortDir = url.searchParams.get('sortDir') === 'desc' ? 'DESC' : 'ASC'
     const allowedSortColumns = ALLOWED_SORT_COLUMNS
 
-    let sql = 'SELECT * FROM proteins'
+    let sql = `SELECT * FROM proteins ${whereSql}`
     if (sortBy && allowedSortColumns.has(sortBy)) {
       sql += ` ORDER BY ${sortBy} ${sortDir}`
     }
     sql += ' LIMIT ? OFFSET ?'
 
     const stmt = db.prepare(sql)
-    const rows = stmt.all(pageSize, offset)
+    const rows = stmt.all(...params, pageSize, offset)
     const items = rows.map(stripPidentQcov)
 
     return NextResponse.json({ items, total })

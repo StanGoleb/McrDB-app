@@ -11,6 +11,10 @@ type FiltersPayload = {
   families?: string[]
   subfamilies?: string[]
   hosts?: string[]
+  hostGroups?: string[]
+  environments?: string[]
+  yearMin?: number | null
+  yearMax?: number | null
   pidentMin?: number
   qcovMin?: number
   annotatedOnly?: boolean
@@ -21,24 +25,50 @@ type Props = {
   initialFamilies?: string[] | null
   initialSubfamilies?: string[] | null
   initialHosts?: string[] | null
+  initialHostGroups?: string[] | null
+  initialEnvironments?: string[] | null
+  initialYearMin?: number | null
+  initialYearMax?: number | null
   initialAnnotatedOnly?: boolean
   initialSimilarityEnabled?: boolean
   initialPidentMin?: number
   initialQcovMin?: number
   onApplyAction?: (filters: FiltersPayload) => void
 }
-export default function FiltersPanel({ initialFamilies = null, initialSubfamilies = null, initialHosts = null, initialAnnotatedOnly = true, initialSimilarityEnabled = false, initialPidentMin = 90, initialQcovMin = 95, onApplyAction }: Props) {
+export default function FiltersPanel({ initialFamilies = null, initialSubfamilies = null, initialHosts = null, initialHostGroups = null, initialEnvironments = null, initialYearMin = null, initialYearMax = null, initialAnnotatedOnly = true, initialSimilarityEnabled = false, initialPidentMin = 90, initialQcovMin = 95, onApplyAction }: Props) {
   const [indexMap, setIndexMap] = useState<Record<string, string[]>>({})
   const [families, setFamilies] = useState<string[]>([])
   const [selectedFamilies, setSelectedFamilies] = useState<string[]>(initialFamilies ?? [])
   const [selectedSubfamilies, setSelectedSubfamilies] = useState<string[]>(initialSubfamilies ?? [])
   const [hosts, setHosts] = useState<string[]>([])
   const [selectedHosts, setSelectedHosts] = useState<string[]>(initialHosts ?? [])
+  const [hostGroups, setHostGroups] = useState<string[]>([])
+  const [selectedHostGroups, setSelectedHostGroups] = useState<string[]>(initialHostGroups ?? [])
+  const [environments, setEnvironments] = useState<string[]>([])
+  const [selectedEnvironments, setSelectedEnvironments] = useState<string[]>(initialEnvironments ?? [])
+  const [yearMin, setYearMin] = useState<number | null>(initialYearMin)
+  const [yearMax, setYearMax] = useState<number | null>(initialYearMax)
+  const [yearRange, setYearRange] = useState<{ min: number | null; max: number | null }>({ min: null, max: null })
   const [pidentMin, setPidentMin] = useState<number>(initialPidentMin)
   const [qcovMin, setQcovMin] = useState<number>(initialQcovMin)
   const [annotatedOnly, setAnnotatedOnly] = useState<boolean>(initialAnnotatedOnly)
   const [similarityEnabled, setSimilarityEnabled] = useState<boolean>(initialSimilarityEnabled)
   const router = useRouter()
+
+  // load facet values (host groups, environments, year range)
+  useEffect(() => {
+    let mounted = true
+    fetch('/api/metadata/facets', { cache: 'no-store' })
+      .then(r => r.json())
+      .then((d: any) => {
+        if (!mounted) return
+        setHostGroups(Array.isArray(d?.host_groups) ? d.host_groups.map((x: any) => x.value) : [])
+        setEnvironments(Array.isArray(d?.environments) ? d.environments.map((x: any) => x.value) : [])
+        setYearRange({ min: d?.year_min ?? null, max: d?.year_max ?? null })
+      })
+      .catch(() => {})
+    return () => { mounted = false }
+  }, [])
 
   useEffect(() => {
     let mounted = true
@@ -106,16 +136,22 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
   const initFamiliesKey = (initialFamilies ?? []).join('|')
   const initSubfamiliesKey = (initialSubfamilies ?? []).join('|')
   const initHostsKey = (initialHosts ?? []).join('|')
+  const initHostGroupsKey = (initialHostGroups ?? []).join('|')
+  const initEnvironmentsKey = (initialEnvironments ?? []).join('|')
   useEffect(() => {
     setSelectedFamilies(initialFamilies ?? [])
     setSelectedSubfamilies(initialSubfamilies ?? [])
     setSelectedHosts(initialHosts ?? [])
+    setSelectedHostGroups(initialHostGroups ?? [])
+    setSelectedEnvironments(initialEnvironments ?? [])
+    setYearMin(initialYearMin ?? null)
+    setYearMax(initialYearMax ?? null)
     setAnnotatedOnly(initialAnnotatedOnly)
     setSimilarityEnabled(initialSimilarityEnabled)
     setPidentMin(initialPidentMin)
     setQcovMin(initialQcovMin)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initFamiliesKey, initSubfamiliesKey, initHostsKey, initialAnnotatedOnly, initialSimilarityEnabled, initialPidentMin, initialQcovMin])
+  }, [initFamiliesKey, initSubfamiliesKey, initHostsKey, initHostGroupsKey, initEnvironmentsKey, initialYearMin, initialYearMax, initialAnnotatedOnly, initialSimilarityEnabled, initialPidentMin, initialQcovMin])
 
   // when family/subfamily selection changes, fetch slider defaults
   useEffect(() => {
@@ -155,6 +191,10 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
       families: selectedFamilies,
       subfamilies: selectedSubfamilies,
       hosts: selectedHosts,
+      hostGroups: selectedHostGroups,
+      environments: selectedEnvironments,
+      yearMin,
+      yearMax,
       pidentMin,
       qcovMin,
       annotatedOnly,
@@ -182,13 +222,17 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
     setSelectedFamilies([])
     setSelectedSubfamilies([])
     setSelectedHosts([])
+    setSelectedHostGroups([])
+    setSelectedEnvironments([])
+    setYearMin(null)
+    setYearMax(null)
     setAnnotatedOnly(true)
     setSimilarityEnabled(false)
     setPidentMin(90)
     setQcovMin(95)
     try { document.cookie = `mcr_filters=; path=/; max-age=0` } catch (e) {}
     if (onApplyAction) {
-      const payload: FiltersPayload = { families: [], subfamilies: [], hosts: [], pidentMin: 90, qcovMin: 95, annotatedOnly: true, similarityEnabled: false }
+      const payload: FiltersPayload = { families: [], subfamilies: [], hosts: [], hostGroups: [], environments: [], yearMin: null, yearMax: null, pidentMin: 90, qcovMin: 95, annotatedOnly: true, similarityEnabled: false }
       onApplyAction(payload)
       try { document.cookie = `mcr_filters=; path=/; max-age=0` } catch (e) {}
       return
@@ -268,6 +312,55 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
               </PopoverContent>
             </Popover>
           )}
+        </div>
+
+        <div className="flex flex-col w-56">
+          <label className="text-sm text-muted-foreground mb-1">Host group</label>
+          <Popover>
+            <PopoverTrigger>
+              <div className="border-input rounded-md border px-3 py-2 text-sm w-56 flex items-center justify-between">
+                <div className="truncate">{selectedHostGroups.length ? selectedHostGroups.join(', ') : '— any —'}</div>
+                <div className="text-muted-foreground">▾</div>
+              </div>
+            </PopoverTrigger>
+            <PopoverContent className="rounded border bg-background p-2 max-h-56 overflow-auto w-56">
+              {hostGroups.map((g) => (
+                <label key={g} className="flex items-center gap-2 py-1">
+                  <Checkbox checked={selectedHostGroups.includes(g)} onCheckedChange={(v: any) => toggle(selectedHostGroups, setSelectedHostGroups, g, Boolean(v))} />
+                  <span className="text-sm">{g}</span>
+                </label>
+              ))}
+            </PopoverContent>
+          </Popover>
+
+          <label className="text-sm text-muted-foreground mt-3 mb-1">Environment</label>
+          <Popover>
+            <PopoverTrigger>
+              <div className="border-input rounded-md border px-3 py-2 text-sm w-56 flex items-center justify-between">
+                <div className="truncate">{selectedEnvironments.length ? selectedEnvironments.join(', ') : '— any —'}</div>
+                <div className="text-muted-foreground">▾</div>
+              </div>
+            </PopoverTrigger>
+            <PopoverContent className="rounded border bg-background p-2 max-h-56 overflow-auto w-72">
+              {environments.map((e) => (
+                <label key={e} className="flex items-center gap-2 py-1">
+                  <Checkbox checked={selectedEnvironments.includes(e)} onCheckedChange={(v: any) => toggle(selectedEnvironments, setSelectedEnvironments, e, Boolean(v))} />
+                  <span className="text-sm">{e}</span>
+                </label>
+              ))}
+            </PopoverContent>
+          </Popover>
+
+          <label className="text-sm text-muted-foreground mt-3 mb-1">Collection year</label>
+          <div className="flex items-center gap-2">
+            <input type="number" inputMode="numeric" placeholder={yearRange.min != null ? String(yearRange.min) : 'from'}
+              value={yearMin ?? ''} onChange={(e) => setYearMin(e.target.value ? Number(e.target.value) : null)}
+              className="h-9 w-24 px-2 rounded border bg-background text-sm" />
+            <span className="text-muted-foreground">–</span>
+            <input type="number" inputMode="numeric" placeholder={yearRange.max != null ? String(yearRange.max) : 'to'}
+              value={yearMax ?? ''} onChange={(e) => setYearMax(e.target.value ? Number(e.target.value) : null)}
+              className="h-9 w-24 px-2 rounded border bg-background text-sm" />
+          </div>
         </div>
 
         <div className="flex flex-col w-56">
