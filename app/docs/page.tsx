@@ -9,51 +9,51 @@ type TocItem = { id: string; label: string }
 export default function DocsPage() {
   const columns: DocItem[] = [
     {
-      name: "protein_id",
+      name: "mcrdb_id",
       description: "Unique internal identifier for a protein record. Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
     },
     {
-      name: "protein_accession",
+      name: "src_protein_accession",
       description: "Protein accession (used as the join key for MMseqs target hits).",
     },
     {
-      name: "query_accession",
+      name: "mcrdb_query_accession",
       description: "Reference/query accession associated with this record. Lorem ipsum dolor sit amet.",
     },
     {
-      name: "nucleotide_accession",
+      name: "src_nucleotide_accession",
       description: "Nucleotide accession linked to the protein record. Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
     },
     {
-      name: "assembly_accession",
+      name: "src_assembly_accession",
       description: "Assembly accession (when available). Lorem ipsum dolor sit amet.",
     },
     {
-      name: "product_name",
+      name: "src_product_name",
       description: "Protein product annotation / name. Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
     },
     {
-      name: "mcr_family",
+      name: "mcrdb_mcr_family",
       description: "Assigned MCR family (e.g. mcr-1).",
     },
     {
-      name: "mcr_subfamily",
+      name: "mcrdb_mcr_subfamily",
       description: "Assigned MCR subfamily (e.g. mcr-1.1).",
     },
     {
-      name: "closest_family",
+      name: "mcrdb_closest_family",
       description: "Closest family call from the internal similarity/curation pipeline. Lorem ipsum dolor sit amet.",
     },
     {
-      name: "closest_subfamily",
+      name: "mcrdb_closest_subfamily",
       description: "Closest subfamily call from the internal similarity/curation pipeline. Lorem ipsum dolor sit amet.",
     },
     {
-      name: "closest_pident",
+      name: "mcrdb_closest_pident",
       description: "Percent identity against the closest reference (closest_*).",
     },
     {
-      name: "closest_qcov",
+      name: "mcrdb_closest_qcov",
       description: "Query coverage against the closest reference (closest_*).",
     },
         {
@@ -65,67 +65,67 @@ export default function DocsPage() {
       description: "Dynamic MMseqs-derived query coverage column for the selected family/subfamily filter. Lorem ipsum dolor sit amet.",
     },
     {
-      name: "organism",
+      name: "src_organism",
       description: "Organism name. Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
     },
     {
-      name: "strain",
+      name: "src_strain",
       description: "Strain/isolate label. Lorem ipsum dolor sit amet.",
     },
     {
-      name: "geo_loc_name",
+      name: "src_geo_loc_name",
       description: "Geographic location (as provided by metadata).",
     },
     {
-      name: "country",
+      name: "src_country",
       description: "Country derived/normalized from geo_loc_name. Lorem ipsum dolor sit amet.",
     },
     {
-      name: "lat_lon",
+      name: "src_lat_lon",
       description: "Latitude/longitude (when available). Lorem ipsum dolor sit amet.",
     },
     {
-      name: "collection_date",
+      name: "src_collection_date",
       description: "Collection date (when available). Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
     },
     {
-      name: "isolation_source",
+      name: "src_isolation_source",
       description: "Isolation source / sample type. Lorem ipsum dolor sit amet.",
     },
     {
-      name: "host",
+      name: "src_host",
       description: "Host organism (if applicable). Lorem ipsum dolor sit amet.",
     },
     {
-      name: "annotated_environment",
+      name: "mcrdb_environment",
       description: "Environment/source category annotated for the record (e.g. derived from isolation source / host metadata).",
     },
     {
-      name: "plasmid",
+      name: "src_plasmid",
       description: "Plasmid metadata field. Lorem ipsum dolor sit amet.",
     },
     {
-      name: "note",
+      name: "src_note",
       description: "Free-form notes. Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
     },
     {
-      name: "db_xref",
+      name: "src_db_xref",
       description: "Database cross-references. Lorem ipsum dolor sit amet.",
     },
     {
-      name: "submitter_seqid",
+      name: "src_submitter_seqid",
       description: "Submitter-provided sequence identifier. Lorem ipsum dolor sit amet.",
     },
     {
-      name: "mol_type",
+      name: "src_mol_type",
       description: "Molecule type. Lorem ipsum dolor sit amet.",
     },
     {
-      name: "protein_sequence",
+      name: "src_protein_sequence",
       description: "Protein sequence (display may be truncated in the UI).",
     },
     {
-      name: "query_sequence",
+      name: "mcrdb_query_sequence",
       description: "Query/reference sequence (display may be truncated in the UI).",
     },
   ]

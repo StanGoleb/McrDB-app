@@ -2,35 +2,53 @@ import * as React from "react"
 import { ColumnSelector } from "./ColumnSelector"
 import DataTable from "./DataTable"
 
+// Ordered by provenance: MCRDB (ours) → source (NCBI) → tool → cross-refs → sequences.
 const BASE_COLUMN_ORDER = [
-  "protein_id",
-  "protein_accession",
-  "query_accession",
-  "nucleotide_accession",
-  "assembly_accession",
-  "product_name",
-  "mcr_family",
-  "mcr_subfamily",
-  "closest_family",
-  "closest_subfamily",
-  "closest_pident",
-  "closest_qcov",
-  "organism",
-  "strain",
-  "geo_loc_name",
-  "country",
-  "lat_lon",
-  "collection_date",
-  "isolation_source",
-  "host",
-  "annotated_environment",
-  "plasmid",
-  "note",
-  "db_xref",
-  "submitter_seqid",
-  "mol_type",
-  "protein_sequence",
-  "query_sequence",
+  // --- MCRDB: identity & classification ---
+  "mcrdb_id",
+  "mcrdb_mcr_family",
+  "mcrdb_mcr_subfamily",
+  "mcrdb_closest_family",
+  "mcrdb_closest_subfamily",
+  "mcrdb_closest_pident",
+  "mcrdb_closest_qcov",
+  // --- MCRDB: normalized metadata ---
+  "mcrdb_environment",
+  "mcrdb_host_group",
+  "mcrdb_host_common",
+  "mcrdb_host_scientific",
+  "mcrdb_collection_year",
+  "mcrdb_collection_date_iso",
+  "mcrdb_query_accession",
+  // --- source (raw NCBI) ---
+  "src_protein_accession",
+  "src_nucleotide_accession",
+  "src_assembly_accession",
+  "src_product_name",
+  "src_organism",
+  "src_strain",
+  "src_geo_loc_name",
+  "src_country",
+  "src_lat_lon",
+  "src_collection_date",
+  "src_isolation_source",
+  "src_host",
+  "src_plasmid",
+  "src_note",
+  "src_db_xref",
+  "src_submitter_seqid",
+  "src_mol_type",
+  // --- tool (geNomad) ---
+  "genomad_classification",
+  "genomad_chromosome_score",
+  "genomad_plasmid_score",
+  "genomad_virus_score",
+  // --- cross-refs & sequences ---
+  "mcrdb_source_protein_accessions",
+  "mcrdb_source_nucleotide_accessions",
+  "mcrdb_source_dbs",
+  "src_protein_sequence",
+  "mcrdb_query_sequence",
 ]
 
 function orderColumns(cols: string[]) {
@@ -56,7 +74,7 @@ function orderColumns(cols: string[]) {
     return a.localeCompare(b)
   })
 
-  const insertAfter = Math.max(base.indexOf("closest_qcov"), base.indexOf("closest_pident"))
+  const insertAfter = Math.max(base.indexOf("mcrdb_closest_qcov"), base.indexOf("mcrdb_closest_pident"))
   if (mmseqsSorted.length === 0) {
     return [...base, ...unknown]
   }

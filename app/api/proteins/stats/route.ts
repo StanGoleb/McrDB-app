@@ -19,26 +19,26 @@ export async function GET(request: Request) {
     const where: string[] = []
     const params: any[] = []
     if (families.length === 1) {
-      where.push('mcr_family = ?')
+      where.push('mcrdb_mcr_family = ?')
       params.push(families[0])
     } else if (families.length > 1) {
       const ph = families.map(() => '?').join(',')
-      where.push(`mcr_family IN (${ph})`)
+      where.push(`mcrdb_mcr_family IN (${ph})`)
       params.push(...families)
     }
 
     if (subfamilies.length === 1) {
-      where.push('mcr_subfamily = ?')
+      where.push('mcrdb_mcr_subfamily = ?')
       params.push(subfamilies[0])
     } else if (subfamilies.length > 1) {
       const ph = subfamilies.map(() => '?').join(',')
-      where.push(`mcr_subfamily IN (${ph})`)
+      where.push(`mcrdb_mcr_subfamily IN (${ph})`)
       params.push(...subfamilies)
     }
 
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : ''
 
-    const row = db.prepare(`SELECT MIN(closest_pident) AS min_pident, MIN(closest_qcov) AS min_qcov, COUNT(*) AS cnt FROM proteins ${whereSql}`).get(...params)
+    const row = db.prepare(`SELECT MIN(mcrdb_closest_pident) AS min_pident, MIN(mcrdb_closest_qcov) AS min_qcov, COUNT(*) AS cnt FROM proteins ${whereSql}`).get(...params)
 
     return NextResponse.json({ min_pident: row?.min_pident ?? null, min_qcov: row?.min_qcov ?? null, count: row?.cnt ?? 0 })
   } catch (err: any) {

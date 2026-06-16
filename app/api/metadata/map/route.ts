@@ -17,11 +17,11 @@ export async function GET(request: Request) {
     if (scope === 'family') {
       const rows = db.prepare(
         `SELECT
-           COALESCE(NULLIF(TRIM(mcr_family), ''), 'missing') AS family,
+           COALESCE(NULLIF(TRIM(mcrdb_mcr_family), ''), 'missing') AS family,
            COUNT(*) AS count,
-           COUNT(DISTINCT COALESCE(NULLIF(TRIM(mcr_subfamily), ''), 'missing')) AS subfamilyCount
+           COUNT(DISTINCT COALESCE(NULLIF(TRIM(mcrdb_mcr_subfamily), ''), 'missing')) AS subfamilyCount
          FROM proteins
-         GROUP BY COALESCE(NULLIF(TRIM(mcr_family), ''), 'missing')
+         GROUP BY COALESCE(NULLIF(TRIM(mcrdb_mcr_family), ''), 'missing')
          ORDER BY family COLLATE NOCASE`
       ).all() as Array<{ family: string; count: number; subfamilyCount: number }>
 
@@ -39,33 +39,33 @@ export async function GET(request: Request) {
     const families = parseList(familyParam)
     const subfamilies = parseList(subfamilyParam)
 
-    const where: string[] = ['country IS NOT NULL', "TRIM(country) <> ''"]
+    const where: string[] = ['src_country IS NOT NULL', "TRIM(src_country) <> ''"]
     const params: any[] = []
 
     if (families.length === 1) {
-      where.push('mcr_family = ?')
+      where.push('mcrdb_mcr_family = ?')
       params.push(families[0])
     } else if (families.length > 1) {
       const placeholders = families.map(() => '?').join(',')
-      where.push(`mcr_family IN (${placeholders})`)
+      where.push(`mcrdb_mcr_family IN (${placeholders})`)
       params.push(...families)
     }
 
     if (subfamilies.length === 1) {
-      where.push('mcr_subfamily = ?')
+      where.push('mcrdb_mcr_subfamily = ?')
       params.push(subfamilies[0])
     } else if (subfamilies.length > 1) {
       const placeholders = subfamilies.map(() => '?').join(',')
-      where.push(`mcr_subfamily IN (${placeholders})`)
+      where.push(`mcrdb_mcr_subfamily IN (${placeholders})`)
       params.push(...subfamilies)
     }
 
     const rows = db.prepare(
-      `SELECT country, COUNT(*) AS count
+      `SELECT src_country AS country, COUNT(*) AS count
        FROM proteins
        WHERE ${where.join(' AND ')}
-       GROUP BY country
-       ORDER BY count DESC, country COLLATE NOCASE`
+       GROUP BY src_country
+       ORDER BY count DESC, src_country COLLATE NOCASE`
     ).all(...params) as Array<{ country: string; count: number }>
 
     const out: Record<string, number> = {}

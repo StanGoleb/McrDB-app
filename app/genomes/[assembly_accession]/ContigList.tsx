@@ -333,7 +333,8 @@ export default function ContigList({ contigs }: { contigs: ContigWithHits[] }) {
                             {h.protein_accession ? (
                               <Link
                                 className="text-primary underline-offset-4 hover:underline font-mono text-xs"
-                                href={`/proteins/${encodeURIComponent(h.protein_accession)}`}
+                                href={`/proteins/${encodeURIComponent(h.protein_key || h.protein_accession)}`}
+                                title={h.protein_key || undefined}
                               >
                                 {h.protein_accession}
                               </Link>
