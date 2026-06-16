@@ -37,10 +37,11 @@ export default function TablePage() {
   const [total, setTotal] = useState(0)
   const [pageIndex, setPageIndex] = useState(0)
   const [pageSize, setPageSize] = useState(20)
-  const [filters, setFilters] = useState<{ families?: string[]; subfamilies?: string[]; hosts?: string[]; pidentMin?: number; qcovMin?: number; annotatedOnly?: boolean; similarityEnabled?: boolean }>({ families: initialFamilies, subfamilies: initialSubfamilies, hosts: [], pidentMin: 90, qcovMin: 95, annotatedOnly: true, similarityEnabled: false })
+  const [filters, setFilters] = useState<{ families?: string[]; subfamilies?: string[]; hosts?: string[]; hostGroups?: string[]; environments?: string[]; yearMin?: number | null; yearMax?: number | null; pidentMin?: number; qcovMin?: number; annotatedOnly?: boolean; similarityEnabled?: boolean }>({ families: initialFamilies, subfamilies: initialSubfamilies, hosts: [], hostGroups: [], environments: [], yearMin: null, yearMax: null, pidentMin: 90, qcovMin: 95, annotatedOnly: true, similarityEnabled: false })
   const [selectedColumns, setSelectedColumns] = useState<string[]>([])
   const [sorting, setSorting] = useState<any[]>([])
   const [targetsSnapshot, setTargetsSnapshot] = useState<string[] | null>(null)
+  const [searchQuery, setSearchQuery] = useState<string>('')
   const [selectedTargets, setSelectedTargets] = useState<string[]>([])
   const [collectionsList, setCollectionsList] = useState<CollectionEntry[]>([])
   const [newCollectionName, setNewCollectionName] = useState<string>('')
@@ -294,16 +295,28 @@ export default function TablePage() {
 
     ;(async () => {
       try {
+        // shared facet querystring (host, host_group, environment, year range)
+        const facetQS = () => {
+          const p = new URLSearchParams()
+          if (filters.hosts?.length) p.set('host', filters.hosts.join(','))
+          if (filters.hostGroups?.length) p.set('host_group', filters.hostGroups.join(','))
+          if (filters.environments?.length) p.set('environment', filters.environments.join(','))
+          if (filters.yearMin != null) p.set('year_min', String(filters.yearMin))
+          if (filters.yearMax != null) p.set('year_max', String(filters.yearMax))
+          const s = p.toString()
+          return s ? `&${s}` : ''
+        }
+
         const hasLineageFilters = !!(
           (filters.families && filters.families.length > 0) ||
           (filters.subfamilies && filters.subfamilies.length > 0)
         )
 
-        // If no family/subfamily selection and no saved snapshot -> default listing
+        // If no family/subfamily selection and no saved snapshot -> default listing (with facets)
         if (!hasLineageFilters && !(targetsSnapshot && targetsSnapshot.length > 0)) {
           const sortBy = sorting && sorting.length > 0 ? sorting[0].id : null
           const sortDir = sorting && sorting.length > 0 && sorting[0].desc ? 'desc' : 'asc'
-          const proteinsUrl = `/api/proteins?page=${pageIndex + 1}&pageSize=${pageSize}` + (sortBy ? `&sortBy=${encodeURIComponent(sortBy)}&sortDir=${sortDir}` : '')
+          const proteinsUrl = `/api/proteins?page=${pageIndex + 1}&pageSize=${pageSize}${facetQS()}` + (sortBy ? `&sortBy=${encodeURIComponent(sortBy)}&sortDir=${sortDir}` : '')
           const d = await fetchProteinsGET(proteinsUrl, signal)
           if (signal.aborted) return
           setData(d.items)
@@ -372,6 +385,10 @@ export default function TablePage() {
         if (filters.families && filters.families.length > 0) params.set('family', filters.families.join(','))
         if (filters.subfamilies && filters.subfamilies.length > 0) params.set('subfamily', filters.subfamilies.join(','))
         if (filters.hosts && filters.hosts.length > 0) params.set('host', filters.hosts.join(','))
+        if (filters.hostGroups && filters.hostGroups.length > 0) params.set('host_group', filters.hostGroups.join(','))
+        if (filters.environments && filters.environments.length > 0) params.set('environment', filters.environments.join(','))
+        if (filters.yearMin != null) params.set('year_min', String(filters.yearMin))
+        if (filters.yearMax != null) params.set('year_max', String(filters.yearMax))
         if (filters.annotatedOnly === false) params.set('annotatedOnly', 'false')
         if (filters.similarityEnabled) {
           params.set('pident_min', String(filters.pidentMin ?? 90))
@@ -416,10 +433,30 @@ export default function TablePage() {
     return () => controller.abort()
   }, [pageIndex, pageSize, filters, sorting, targetsSnapshot])
 
-  const handleApplyFilters = (newFilters: { families?: string[]; subfamilies?: string[]; hosts?: string[]; pidentMin?: number; qcovMin?: number; annotatedOnly?: boolean; similarityEnabled?: boolean }) => {
+  const handleApplyFilters = (newFilters: any) => {
     setFilters((prev) => ({ ...prev, ...(newFilters as any) }))
     setTargetsSnapshot(null)
     setPageIndex(0)
+  }
+
+  // Full-text search: resolve query -> mcrdb_id list, load them as a snapshot.
+  const runSearch = async (q: string) => {
+    const query = q.trim()
+    setSearchQuery(query)
+    if (!query) { setTargetsSnapshot(null); setPageIndex(0); return }
+    try {
+      const r = await fetch(`/api/proteins/search?q=${encodeURIComponent(query)}`)
+      if (!r.ok) { showToast('error', 'Search failed'); return }
+      const d = await r.json()
+      const ids: string[] = Array.isArray(d.ids) ? d.ids : []
+      // search overrides lineage filters; results come in via the snapshot path
+      setFilters((prev) => ({ ...prev, families: [], subfamilies: [] }))
+      setTargetsSnapshot(ids)
+      setPageIndex(0)
+      if (ids.length === 0) showToast('info', 'No matches found')
+    } catch (e) {
+      showToast('error', 'Search failed')
+    }
   }
 
   return (
@@ -437,6 +474,19 @@ export default function TablePage() {
         <h1 className="text-2xl font-bold">Protein table</h1>
 
         <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
+            <input
+              type="search"
+              defaultValue={searchQuery}
+              placeholder="Search organism, strain, host, product…"
+              onKeyDown={(e) => { if (e.key === 'Enter') runSearch((e.target as HTMLInputElement).value) }}
+              className="h-9 px-3 rounded border bg-background text-sm w-72"
+            />
+            {searchQuery ? (
+              <button className="text-xs px-2 py-1 rounded border hover:bg-accent" onClick={() => runSearch('')} title="Clear search">✕</button>
+            ) : null}
+          </div>
+
           <TableWithColumnSelector
             data={data}
             total={total}
@@ -529,6 +579,10 @@ export default function TablePage() {
             initialFamilies={filters.families}
             initialSubfamilies={filters.subfamilies}
             initialHosts={filters.hosts}
+            initialHostGroups={filters.hostGroups}
+            initialEnvironments={filters.environments}
+            initialYearMin={filters.yearMin}
+            initialYearMax={filters.yearMax}
             initialAnnotatedOnly={filters.annotatedOnly}
             initialSimilarityEnabled={filters.similarityEnabled}
             initialPidentMin={filters.pidentMin}

@@ -348,6 +348,14 @@ def main():
             out.execute(f"CREATE INDEX idx_{col} ON proteins({col})")
         link.to_sql("proteins_genome_link", out, if_exists="replace", index=False)
         out.execute("CREATE INDEX idx_link_pair ON proteins_genome_link(protein_accession, nucleotide_accession)")
+        # full-text search index (FTS5) over the human-meaningful fields
+        out.execute("DROP TABLE IF EXISTS proteins_fts")
+        out.execute("CREATE VIRTUAL TABLE proteins_fts USING fts5("
+                    "mcrdb_id UNINDEXED, organism, strain, host, product, country, subfamily)")
+        out.execute(
+            "INSERT INTO proteins_fts SELECT mcrdb_id, COALESCE(src_organism,''), "
+            "COALESCE(src_strain,''), COALESCE(mcrdb_host_common,''), COALESCE(src_product_name,''), "
+            "COALESCE(src_country,''), COALESCE(mcrdb_mcr_subfamily,'') FROM proteins")
         out.commit(); out.close()
         print(f"wrote {args.out}  (proteins={len(df)}, proteins_genome_link={len(link)})")
 
