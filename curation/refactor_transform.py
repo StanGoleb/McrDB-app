@@ -230,8 +230,11 @@ RENAME = {
     "protein_sequence": "src_protein_sequence",
     "query_accession": "mcrdb_query_accession",
     "query_sequence": "mcrdb_query_sequence",
-    "mcr_family": "mcrdb_mcr_family",
-    "mcr_subfamily": "mcrdb_mcr_subfamily",
+    # mcr family/subfamily are PARSED from the NCBI product_name header (source
+    # signal), not derived by our analysis, so they carry the src_ prefix.
+    # (closest_* below ARE ours, from the MMseqs alignment.)
+    "mcr_family": "src_mcr_family",
+    "mcr_subfamily": "src_mcr_subfamily",
     "closest_family": "mcrdb_closest_family",
     "closest_subfamily": "mcrdb_closest_subfamily",
     "closest_pident": "mcrdb_closest_pident",
@@ -245,7 +248,7 @@ RENAME = {
 # final column order
 COL_ORDER = [
     "mcrdb_id", "mcrdb_uuid",
-    "mcrdb_mcr_family", "mcrdb_mcr_subfamily",
+    "src_mcr_family", "src_mcr_subfamily",
     "mcrdb_closest_family", "mcrdb_closest_subfamily", "mcrdb_closest_pident", "mcrdb_closest_qcov",
     "mcrdb_environment",
     "mcrdb_host_group", "mcrdb_host_scientific", "mcrdb_host_common",
@@ -342,7 +345,7 @@ def main():
         out = sqlite3.connect(args.out)
         df.to_sql("proteins", out, if_exists="replace", index=False)
         out.execute("CREATE UNIQUE INDEX idx_mcrdb_id ON proteins(mcrdb_id)")
-        for col in ("src_protein_accession", "mcrdb_mcr_family", "mcrdb_mcr_subfamily",
+        for col in ("src_protein_accession", "src_mcr_family", "src_mcr_subfamily",
                     "mcrdb_closest_family", "mcrdb_closest_subfamily",
                     "mcrdb_closest_pident", "mcrdb_closest_qcov",
                     "src_country", "mcrdb_host_group", "mcrdb_host_common",
@@ -357,7 +360,7 @@ def main():
         out.execute(
             "INSERT INTO proteins_fts SELECT mcrdb_id, COALESCE(src_organism,''), "
             "COALESCE(src_strain,''), COALESCE(mcrdb_host_common,''), COALESCE(src_product_name,''), "
-            "COALESCE(src_country,''), COALESCE(mcrdb_mcr_subfamily,'') FROM proteins")
+            "COALESCE(src_country,''), COALESCE(src_mcr_subfamily,'') FROM proteins")
         out.commit(); out.close()
         print(f"wrote {args.out}  (proteins={len(df)}, proteins_genome_link={len(link)})")
 

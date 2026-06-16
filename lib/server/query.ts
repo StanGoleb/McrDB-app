@@ -30,7 +30,7 @@ const EXACT_COLUMNS: Record<string, string> = {
   host_group: 'mcrdb_host_group',
   environment: 'mcrdb_environment',
 }
-const ANY_COLUMNS = ['src_organism', 'src_strain', 'mcrdb_host_common', 'src_product_name', 'src_country', 'mcrdb_mcr_subfamily']
+const ANY_COLUMNS = ['src_organism', 'src_strain', 'mcrdb_host_common', 'src_product_name', 'src_country', 'src_mcr_subfamily']
 
 // fields offered in the UI (smart line tags + builder dropdown)
 export const QUERY_FIELDS = [
@@ -70,7 +70,7 @@ function compileOne(c: Condition, params: any[]): string | null {
   } else if (field === 'family' || field === 'subfamily') {
     if (!val) return null
     const vals = splitVals(val)
-    const main = field === 'family' ? 'mcrdb_mcr_family' : 'mcrdb_mcr_subfamily'
+    const main = field === 'family' ? 'src_mcr_family' : 'src_mcr_subfamily'
     const clos = field === 'family' ? 'mcrdb_closest_family' : 'mcrdb_closest_subfamily'
     if (c.closest) {
       const p1: any[] = [], p2: any[] = []

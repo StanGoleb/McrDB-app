@@ -33,20 +33,20 @@ export default function DocsPage() {
       description: "Protein product annotation / name. Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
     },
     {
-      name: "mcrdb_mcr_family",
-      description: "Assigned MCR family (e.g. mcr-1).",
+      name: "src_mcr_family",
+      description: "MCR family (e.g. mcr-1) parsed from the NCBI product_name header of the source record. This reflects the depositor's annotation, not our own analysis.",
     },
     {
-      name: "mcrdb_mcr_subfamily",
-      description: "Assigned MCR subfamily (e.g. mcr-1.1).",
+      name: "src_mcr_subfamily",
+      description: "MCR subfamily (e.g. mcr-1.1) parsed from the NCBI product_name header of the source record. Depositor's annotation, not our own analysis.",
     },
     {
       name: "mcrdb_closest_family",
-      description: "Closest family call from the internal similarity/curation pipeline. Lorem ipsum dolor sit amet.",
+      description: "Closest MCR family determined by our MMseqs alignment against the reference set. This is MCRDB's own call.",
     },
     {
       name: "mcrdb_closest_subfamily",
-      description: "Closest subfamily call from the internal similarity/curation pipeline. Lorem ipsum dolor sit amet.",
+      description: "Closest MCR subfamily determined by our MMseqs alignment against the reference set. This is MCRDB's own call.",
     },
     {
       name: "mcrdb_closest_pident",
@@ -209,7 +209,8 @@ export default function DocsPage() {
                 <span className="font-medium text-foreground">Family / Subfamily</span> - restrict to one or
                 more mcr families (e.g. <span className="font-mono">mcr-1</span>) or subfamilies
                 (<span className="font-mono">mcr-1.1</span>). With <span className="font-medium text-foreground">Show
-                only annotated</span> on, this matches the curated <span className="font-mono">mcrdb_mcr_*</span> call;
+                only annotated</span> on, this matches the depositor's annotation parsed from the source header
+                (<span className="font-mono">src_mcr_*</span>);
                 with it off, records are also matched on their closest homolog
                 (<span className="font-mono">mcrdb_closest_*</span>) and you can additionally require a minimum
                 identity / query-coverage to the closest reference (the similarity sliders).
