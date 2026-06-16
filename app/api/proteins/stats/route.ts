@@ -19,20 +19,20 @@ export async function GET(request: Request) {
     const where: string[] = []
     const params: any[] = []
     if (families.length === 1) {
-      where.push('mcrdb_mcr_family = ?')
+      where.push('src_mcr_family = ?')
       params.push(families[0])
     } else if (families.length > 1) {
       const ph = families.map(() => '?').join(',')
-      where.push(`mcrdb_mcr_family IN (${ph})`)
+      where.push(`src_mcr_family IN (${ph})`)
       params.push(...families)
     }
 
     if (subfamilies.length === 1) {
-      where.push('mcrdb_mcr_subfamily = ?')
+      where.push('src_mcr_subfamily = ?')
       params.push(subfamilies[0])
     } else if (subfamilies.length > 1) {
       const ph = subfamilies.map(() => '?').join(',')
-      where.push(`mcrdb_mcr_subfamily IN (${ph})`)
+      where.push(`src_mcr_subfamily IN (${ph})`)
       params.push(...subfamilies)
     }
 

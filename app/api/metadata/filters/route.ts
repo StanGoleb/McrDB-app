@@ -19,9 +19,9 @@ export async function GET() {
     const db = getDb('proteins')
 
     const rows = db.prepare(
-      `SELECT DISTINCT mcrdb_mcr_family AS family, mcrdb_mcr_subfamily AS subfamily
+      `SELECT DISTINCT src_mcr_family AS family, src_mcr_subfamily AS subfamily
        FROM proteins
-       WHERE mcrdb_mcr_family IS NOT NULL AND TRIM(mcrdb_mcr_family) <> ''
+       WHERE src_mcr_family IS NOT NULL AND TRIM(src_mcr_family) <> ''
        ORDER BY family COLLATE NOCASE, subfamily COLLATE NOCASE`
     ).all() as Array<{ family: string; subfamily: string | null }>
 

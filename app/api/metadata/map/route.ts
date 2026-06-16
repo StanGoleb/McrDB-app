@@ -17,11 +17,11 @@ export async function GET(request: Request) {
     if (scope === 'family') {
       const rows = db.prepare(
         `SELECT
-           COALESCE(NULLIF(TRIM(mcrdb_mcr_family), ''), 'missing') AS family,
+           COALESCE(NULLIF(TRIM(src_mcr_family), ''), 'missing') AS family,
            COUNT(*) AS count,
-           COUNT(DISTINCT COALESCE(NULLIF(TRIM(mcrdb_mcr_subfamily), ''), 'missing')) AS subfamilyCount
+           COUNT(DISTINCT COALESCE(NULLIF(TRIM(src_mcr_subfamily), ''), 'missing')) AS subfamilyCount
          FROM proteins
-         GROUP BY COALESCE(NULLIF(TRIM(mcrdb_mcr_family), ''), 'missing')
+         GROUP BY COALESCE(NULLIF(TRIM(src_mcr_family), ''), 'missing')
          ORDER BY family COLLATE NOCASE`
       ).all() as Array<{ family: string; count: number; subfamilyCount: number }>
 
@@ -43,20 +43,20 @@ export async function GET(request: Request) {
     const params: any[] = []
 
     if (families.length === 1) {
-      where.push('mcrdb_mcr_family = ?')
+      where.push('src_mcr_family = ?')
       params.push(families[0])
     } else if (families.length > 1) {
       const placeholders = families.map(() => '?').join(',')
-      where.push(`mcrdb_mcr_family IN (${placeholders})`)
+      where.push(`src_mcr_family IN (${placeholders})`)
       params.push(...families)
     }
 
     if (subfamilies.length === 1) {
-      where.push('mcrdb_mcr_subfamily = ?')
+      where.push('src_mcr_subfamily = ?')
       params.push(subfamilies[0])
     } else if (subfamilies.length > 1) {
       const placeholders = subfamilies.map(() => '?').join(',')
-      where.push(`mcrdb_mcr_subfamily IN (${placeholders})`)
+      where.push(`src_mcr_subfamily IN (${placeholders})`)
       params.push(...subfamilies)
     }
 

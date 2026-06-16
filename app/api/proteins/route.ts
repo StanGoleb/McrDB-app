@@ -21,7 +21,7 @@ function buildValueClause(column: string, values: string[]) {
   return { sql: '', params: [] as any[] }
 }
 
-function buildLineageWhere(prefix: 'mcrdb_mcr' | 'mcrdb_closest', families: string[], subfamilies: string[]) {
+function buildLineageWhere(prefix: 'src_mcr' | 'mcrdb_closest', families: string[], subfamilies: string[]) {
   const clauses: string[] = []
   const params: any[] = []
 
@@ -176,7 +176,7 @@ export async function GET(request: Request) {
       const subfamilies = subfamilyParam ? subfamilyParam.split(',').map((s) => s.trim()).filter(Boolean) : []
       const hosts = hostsParam ? hostsParam.split(',').map((s) => s.trim()).filter(Boolean) : []
 
-      const annotatedLineage = buildLineageWhere('mcrdb_mcr', families, subfamilies)
+      const annotatedLineage = buildLineageWhere('src_mcr', families, subfamilies)
       const closestLineage = buildLineageWhere('mcrdb_closest', families, subfamilies)
       const hostWhere = buildHostWhere(hosts)
 

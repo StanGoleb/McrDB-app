@@ -112,8 +112,8 @@ export default function ProteinDetailsPage() {
   const summaryFields = protein
     ? [
         ['MCRDB ID', protein.mcrdb_id],
-        ['MCR family', protein.mcrdb_mcr_family],
-        ['MCR subfamily', protein.mcrdb_mcr_subfamily],
+        ['MCR family', protein.src_mcr_family],
+        ['MCR subfamily', protein.src_mcr_subfamily],
         ['Closest family', protein.mcrdb_closest_family],
         ['Closest subfamily', protein.mcrdb_closest_subfamily],
         ['Closest pident', protein.mcrdb_closest_pident],

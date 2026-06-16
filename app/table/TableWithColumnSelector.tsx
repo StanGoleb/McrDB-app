@@ -5,9 +5,11 @@ import DataTable from "./DataTable"
 // Ordered by provenance: MCRDB (ours) → source (NCBI) → tool → cross-refs → sequences.
 const BASE_COLUMN_ORDER = [
   // --- MCRDB: identity & classification ---
+  // (src_mcr_* are parsed from the NCBI product_name header, but kept up front as
+  //  the headline classification; closest_* are ours from MMseqs.)
   "mcrdb_id",
-  "mcrdb_mcr_family",
-  "mcrdb_mcr_subfamily",
+  "src_mcr_family",
+  "src_mcr_subfamily",
   "mcrdb_closest_family",
   "mcrdb_closest_subfamily",
   "mcrdb_closest_pident",
@@ -51,8 +53,8 @@ const BASE_COLUMN_ORDER = [
 // Any present MMseqs similarity columns (mcr-*_pident/qcov) are added automatically.
 const DEFAULT_COLUMNS = [
   "mcrdb_id",
-  "mcrdb_mcr_family",
-  "mcrdb_mcr_subfamily",
+  "src_mcr_family",
+  "src_mcr_subfamily",
   "mcrdb_closest_subfamily",
   "mcrdb_closest_pident",
   "src_organism",
