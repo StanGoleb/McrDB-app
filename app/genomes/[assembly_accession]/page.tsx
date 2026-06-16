@@ -20,7 +20,7 @@ function readParam(value: string | string[] | undefined) {
 }
 
 function formatNumber(value: number | null) {
-  return value == null ? '—' : String(value)
+  return value == null ? '-' : String(value)
 }
 
 export default function GenomeDetailsPage() {
@@ -168,7 +168,7 @@ export default function GenomeDetailsPage() {
                 </div>
                 <div>
                   <div className="text-muted-foreground">Environment</div>
-                  <div className="font-medium">{genome.annotated_environment || '—'}</div>
+                  <div className="font-medium">{genome.annotated_environment || '-'}</div>
                 </div>
               </div>
             </div>

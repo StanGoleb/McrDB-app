@@ -206,7 +206,7 @@ export default function DocsPage() {
             </p>
             <ul className="mt-3 space-y-2 text-sm text-muted-foreground leading-relaxed list-disc pl-5">
               <li>
-                <span className="font-medium text-foreground">Family / Subfamily</span> — restrict to one or
+                <span className="font-medium text-foreground">Family / Subfamily</span> - restrict to one or
                 more mcr families (e.g. <span className="font-mono">mcr-1</span>) or subfamilies
                 (<span className="font-mono">mcr-1.1</span>). With <span className="font-medium text-foreground">Show
                 only annotated</span> on, this matches the curated <span className="font-mono">mcrdb_mcr_*</span> call;
@@ -215,24 +215,24 @@ export default function DocsPage() {
                 identity / query-coverage to the closest reference (the similarity sliders).
               </li>
               <li>
-                <span className="font-medium text-foreground">Host group</span> — coarse biological category
+                <span className="font-medium text-foreground">Host group</span> - coarse biological category
                 (Human, Mammal, Bird, Fish, Invertebrate, Plant, Environment, …) derived from the normalized host.
               </li>
               <li>
-                <span className="font-medium text-foreground">Host</span> — the normalized species-level host
+                <span className="font-medium text-foreground">Host</span> - the normalized species-level host
                 (e.g. <span className="font-mono">pig</span>, <span className="font-mono">chicken</span>), cleaned
                 from the raw NCBI value so spelling/case variants collapse to one entry.
               </li>
               <li>
-                <span className="font-medium text-foreground">Environment</span> — the hand-curated sample
+                <span className="font-medium text-foreground">Environment</span> - the hand-curated sample
                 category (Clinical / human, Animals, Food / food chain, Wastewater, …).
               </li>
               <li>
-                <span className="font-medium text-foreground">Collection year</span> — keep records whose parsed
+                <span className="font-medium text-foreground">Collection year</span> - keep records whose parsed
                 collection year falls within the given range.
               </li>
               <li>
-                <span className="font-medium text-foreground">Search</span> — full-text search over organism,
+                <span className="font-medium text-foreground">Search</span> - full-text search over organism,
                 strain, host, product name, country and subfamily. Terms are matched as prefixes and combined with
                 AND (e.g. <span className="font-mono">coli Peru</span> finds <em>E. coli</em> records from Peru).
                 Results populate the table; clear the box to return to the full listing.

@@ -82,8 +82,17 @@ export default function TablePage() {
         if (c) persisted = JSON.parse(decodeURIComponent(c.split('=')[1] || ''))
       } catch (e) {}
 
-      const fams = f ? f.split(',').map((x) => x.trim()).filter(Boolean) : (persisted?.families ?? [])
-      const subs = s ? s.split(',').map((x) => x.trim()).filter(Boolean) : (persisted?.subfamilies ?? [])
+      // Lineage (family + subfamily) is one unit: if the URL specifies EITHER
+      // (e.g. clicking a family tile -> ?family=mcr-1), take only the URL's
+      // lineage so a previously-remembered subfamily doesn't stick to a newly
+      // chosen family. Fall back to the saved cookie only when the URL has none.
+      const urlLineage = !!(f || s)
+      const fams = urlLineage
+        ? (f ? f.split(',').map((x) => x.trim()).filter(Boolean) : [])
+        : (persisted?.families ?? [])
+      const subs = urlLineage
+        ? (s ? s.split(',').map((x) => x.trim()).filter(Boolean) : [])
+        : (persisted?.subfamilies ?? [])
       const hosts = h ? h.split(',').map((x) => x.trim()).filter(Boolean) : (persisted?.hosts ?? [])
 
       setFilters((prev) => {
@@ -199,7 +208,7 @@ export default function TablePage() {
     }
   }
 
-  // Translate the (minimized) filter panel into query conditions — used to
+  // Translate the (minimized) filter panel into query conditions - used to
   // resolve "all filtered" ids for bulk actions when nothing is hand-selected.
   const filtersToConditions = (f: any): any[] => {
     const annotated = f.annotatedOnly !== false
@@ -216,8 +225,8 @@ export default function TablePage() {
   }
 
   // Target ids for a bulk action: the explicit row selection if any, else ALL
-  // ids in the current view (the active search/collection snapshot, or — for a
-  // plain panel-filtered listing — every id matching those filters).
+  // ids in the current view (the active search/collection snapshot, or - for a
+  // plain panel-filtered listing - every id matching those filters).
   const resolveTargets = async (): Promise<string[]> => {
     if (selectedTargets && selectedTargets.length > 0) return selectedTargets
     if (targetsSnapshot && targetsSnapshot.length > 0) return targetsSnapshot
@@ -236,13 +245,13 @@ export default function TablePage() {
     const name = newCollectionName && newCollectionName.trim() ? newCollectionName.trim() : null
     if (!name) { showToast('info', 'Enter a name for the new collection'); return }
     const targetsToAdd = await resolveTargets()
-    if (!targetsToAdd.length) { showToast('info', 'Nothing to add — no matching records'); return }
+    if (!targetsToAdd.length) { showToast('info', 'Nothing to add - no matching records'); return }
     await createNewCollectionAndAdd(name, targetsToAdd, false)
   }
 
   const handleAppendFromMenu = async (id: string) => {
     const targetsToAdd = await resolveTargets()
-    if (!targetsToAdd.length) { showToast('info', 'Nothing to add — no matching records'); return }
+    if (!targetsToAdd.length) { showToast('info', 'Nothing to add - no matching records'); return }
     await appendToCollectionById(id, targetsToAdd)
   }
 
@@ -564,7 +573,7 @@ export default function TablePage() {
               className="px-4 py-2 rounded bg-primary text-primary-foreground hover:bg-primary/80 border border-primary/40 transition-colors text-sm"
               onClick={async () => {
                 const targets = await resolveTargets()
-                if (!targets.length) { showToast('info', 'Nothing to export — no matching records'); return }
+                if (!targets.length) { showToast('info', 'Nothing to export - no matching records'); return }
                 try {
                   const body: any = { targets }
                   if (selectedColumns.length > 0) body.columns = selectedColumns

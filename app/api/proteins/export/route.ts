@@ -230,7 +230,7 @@ export async function POST(request: Request) {
 
     // Resolve a target list (either inline or via a stored token) and fetch the
     // matching rows, matching on protein_accession OR protein_id, preserving the
-    // requested order — mirrors the listing route.
+    // requested order - mirrors the listing route.
     const resolveOrdered = (idList: string[]) => {
       const placeholders = idList.map(() => '?').join(',')
       const stmt = db.prepare(`SELECT * FROM proteins WHERE (mcrdb_id IN (${placeholders}) OR src_protein_accession IN (${placeholders}))`)

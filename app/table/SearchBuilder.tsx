@@ -77,7 +77,7 @@ export default function SearchBuilder({ onRun, onClear, activeCount }: {
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") runLine() }}
-          placeholder='Search — e.g.  [Organism] Escherichia coli AND [Host] pig   (or  organism:coli host:pig)'
+          placeholder='Search - e.g.  [Organism] Escherichia coli AND [Host] pig   (or  organism:coli host:pig)'
           className="h-9 px-3 rounded border bg-background text-sm flex-1"
         />
         <Button size="sm" onClick={runLine}>Search</Button>

@@ -112,7 +112,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
     return () => { mounted = false }
   }, [])
 
-  // derived subfamilies for the selected families — always visible
+  // derived subfamilies for the selected families - always visible
   const subfamilies = (() => {
     const s = new Set<string>()
     if (selectedFamilies.length === 0) {
@@ -130,7 +130,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
 
   // Sync from the parent's filters when their *content* changes. We key on the
   // joined string values rather than the array references because the parent
-  // hands down a fresh array on every render — depending on the references
+  // hands down a fresh array on every render - depending on the references
   // directly would re-run this effect on unrelated re-renders and wipe any
   // in-progress (not-yet-applied) selection the user is making.
   const initFamiliesKey = (initialFamilies ?? []).join('|')
@@ -263,7 +263,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
           <Popover>
             <PopoverTrigger>
               <div className="border-input rounded-md border px-3 py-2 text-sm w-56 flex items-center justify-between">
-                <div className="truncate">{selectedFamilies.length ? selectedFamilies.join(', ') : '— any —'}</div>
+                <div className="truncate">{selectedFamilies.length ? selectedFamilies.join(', ') : 'any'}</div>
                 <div className="text-muted-foreground">▾</div>
               </div>
             </PopoverTrigger>
@@ -284,7 +284,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
             <Popover>
               <PopoverTrigger>
                 <div className="border-input rounded-md border px-3 py-2 text-sm w-56 flex items-center justify-between">
-                  <div className="truncate">{selectedSubfamilies.length ? selectedSubfamilies.join(', ') : '— any —'}</div>
+                  <div className="truncate">{selectedSubfamilies.length ? selectedSubfamilies.join(', ') : 'any'}</div>
                   <div className="text-muted-foreground">▾</div>
                 </div>
               </PopoverTrigger>
@@ -305,7 +305,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
           <Popover>
             <PopoverTrigger>
               <div className="border-input rounded-md border px-3 py-2 text-sm w-56 flex items-center justify-between">
-                <div className="truncate">{selectedHostGroups.length ? selectedHostGroups.join(', ') : '— any —'}</div>
+                <div className="truncate">{selectedHostGroups.length ? selectedHostGroups.join(', ') : 'any'}</div>
                 <div className="text-muted-foreground">▾</div>
               </div>
             </PopoverTrigger>
@@ -323,7 +323,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
           <Popover>
             <PopoverTrigger>
               <div className="border-input rounded-md border px-3 py-2 text-sm w-56 flex items-center justify-between">
-                <div className="truncate">{selectedEnvironments.length ? selectedEnvironments.join(', ') : '— any —'}</div>
+                <div className="truncate">{selectedEnvironments.length ? selectedEnvironments.join(', ') : 'any'}</div>
                 <div className="text-muted-foreground">▾</div>
               </div>
             </PopoverTrigger>
