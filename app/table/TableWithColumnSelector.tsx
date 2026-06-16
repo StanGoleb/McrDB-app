@@ -46,6 +46,25 @@ const BASE_COLUMN_ORDER = [
   "mcrdb_query_sequence",
 ]
 
+// Columns shown BY DEFAULT (curated, lean). Everything else stays available in
+// the column selector. ===> EDIT THIS LIST to change the default table view. <===
+// Any present MMseqs similarity columns (mcr-*_pident/qcov) are added automatically.
+const DEFAULT_COLUMNS = [
+  "mcrdb_id",
+  "mcrdb_mcr_family",
+  "mcrdb_mcr_subfamily",
+  "mcrdb_closest_subfamily",
+  "mcrdb_closest_pident",
+  "src_organism",
+  "src_strain",
+  "mcrdb_host_common",
+  "mcrdb_environment",
+  "src_country",
+  "mcrdb_collection_year",
+  "src_protein_accession",
+  "src_assembly_accession",
+]
+
 function orderColumns(cols: string[]) {
   // mmseqs: tylko dynamiczne kolumny mcr-*, NIE closest_*.
   // (wcześniej regex łapał też closest_pident/closest_qcov)
@@ -109,8 +128,12 @@ export function TableWithColumnSelector({ data, total, pageIndex, pageSize, onPa
 
     let next: string[]
     if (cleaned.length === 0) {
-      // No explicit selection -> default to all ordered columns (existing behavior).
-      next = orderedColumns.slice()
+      // No explicit selection -> show the curated DEFAULT_COLUMNS (in canonical
+      // order) plus any present MMseqs similarity columns. The rest stay in the
+      // column selector. Fall back to all columns only if the curated set somehow
+      // matches nothing in the data.
+      const def = orderedColumns.filter((c: string) => DEFAULT_COLUMNS.includes(c) || mmseqsRegex.test(c))
+      next = def.length > 0 ? def : orderedColumns.slice()
     } else if (isFullBaseDefault && mmseqsInOrdered.length > 0) {
       // Previously had the full BASE_COLUMN_ORDER selected; add mmseqs while preserving order.
       const mmseqsSet = new Set(mmseqsInOrdered)
