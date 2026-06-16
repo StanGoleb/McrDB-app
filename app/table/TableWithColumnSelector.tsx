@@ -38,11 +38,6 @@ const BASE_COLUMN_ORDER = [
   "src_db_xref",
   "src_submitter_seqid",
   "src_mol_type",
-  // --- tool (geNomad) ---
-  "genomad_classification",
-  "genomad_chromosome_score",
-  "genomad_plasmid_score",
-  "genomad_virus_score",
   // --- cross-refs & sequences ---
   "mcrdb_source_protein_accessions",
   "mcrdb_source_nucleotide_accessions",
