@@ -100,7 +100,13 @@ export default function TablePage() {
         const qcov = persisted?.qcovMin ?? prev.qcovMin ?? 95
         const annotated = persisted?.annotatedOnly ?? prev.annotatedOnly ?? true
         const similarity = persisted?.similarityEnabled ?? prev.similarityEnabled ?? false
-        const base = { ...prev, families: fams, subfamilies: subs, hosts, pidentMin: pident, qcovMin: qcov, annotatedOnly: annotated, similarityEnabled: similarity }
+        // Facet filters (host group / environment / year range) are persisted too
+        // but were previously dropped here, so they did not survive a reload.
+        const hostGroups = persisted?.hostGroups ?? prev.hostGroups ?? []
+        const environments = persisted?.environments ?? prev.environments ?? []
+        const yearMin = persisted?.yearMin ?? prev.yearMin ?? null
+        const yearMax = persisted?.yearMax ?? prev.yearMax ?? null
+        const base = { ...prev, families: fams, subfamilies: subs, hosts, hostGroups, environments, yearMin, yearMax, pidentMin: pident, qcovMin: qcov, annotatedOnly: annotated, similarityEnabled: similarity }
         // If a collection id is present, try to apply stored filters and any saved ids
         try {
           if (col) {

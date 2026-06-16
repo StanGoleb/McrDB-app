@@ -53,19 +53,37 @@ export default function DataTable({ data, visibleColumns, total, pageIndex, page
           enableSorting: true,
         }
       }
-      // mcrdb_id and the source protein accession both link to the protein page (by stable id)
-      if (k === 'mcrdb_id' || k === 'src_protein_accession') {
+      // mcrdb_id is the stable, unique key -> internal protein detail page.
+      if (k === 'mcrdb_id') {
         return {
           accessorKey: k,
           header: k,
           cell: (info: any) => {
             const val = info.getValue() as string
             if (!val) return ''
-            const id = info.row.original?.mcrdb_id ?? val
             return (
-              <Link className="text-primary underline-offset-4 hover:underline font-mono text-xs" href={`/proteins/${encodeURIComponent(String(id))}`}>
+              <Link className="text-primary underline-offset-4 hover:underline font-mono text-xs" href={`/proteins/${encodeURIComponent(String(val))}`}>
                 {val}
               </Link>
+            )
+          },
+          enableSorting: true,
+        }
+      }
+      // src_protein_accession is NOT unique (IPG groups collapse many records to
+      // one accession), so it must NOT link to an internal record. Link out to its
+      // NCBI protein page instead, where the meaning of the accession is clear.
+      if (k === 'src_protein_accession') {
+        return {
+          accessorKey: k,
+          header: k,
+          cell: (info: any) => {
+            const val = info.getValue() as string
+            if (!val) return ''
+            return (
+              <a className="text-primary underline-offset-4 hover:underline font-mono text-xs" href={`https://www.ncbi.nlm.nih.gov/protein/${encodeURIComponent(String(val))}`} target="_blank" rel="noreferrer">
+                {val}
+              </a>
             )
           },
           enableSorting: true,
