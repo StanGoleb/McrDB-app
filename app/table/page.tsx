@@ -6,6 +6,7 @@ import MapWrapper from '@/app/components/MapWrapper'
 import TableBreadcrumb from '@/app/components/TableBreadcrumb'
 import { TableWithColumnSelector } from './TableWithColumnSelector'
 import FiltersPanel from './FiltersPanel'
+import SearchBuilder from './SearchBuilder'
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion'
 import {
   DropdownMenu,
@@ -41,7 +42,7 @@ export default function TablePage() {
   const [selectedColumns, setSelectedColumns] = useState<string[]>([])
   const [sorting, setSorting] = useState<any[]>([])
   const [targetsSnapshot, setTargetsSnapshot] = useState<string[] | null>(null)
-  const [searchQuery, setSearchQuery] = useState<string>('')
+  const [searchActive, setSearchActive] = useState<{ label: string; count: number } | null>(null)
   const [selectedTargets, setSelectedTargets] = useState<string[]>([])
   const [collectionsList, setCollectionsList] = useState<CollectionEntry[]>([])
   const [newCollectionName, setNewCollectionName] = useState<string>('')
@@ -198,21 +199,50 @@ export default function TablePage() {
     }
   }
 
-  const getTargetsToAdd = () => {
-    return (selectedTargets && selectedTargets.length > 0) ? selectedTargets : []
+  // Translate the (minimized) filter panel into query conditions — used to
+  // resolve "all filtered" ids for bulk actions when nothing is hand-selected.
+  const filtersToConditions = (f: any): any[] => {
+    const annotated = f.annotatedOnly !== false
+    const c: any[] = []
+    if (f.families?.length) c.push({ field: 'family', op: 'in', value: f.families.join(','), closest: !annotated })
+    if (f.subfamilies?.length) c.push({ field: 'subfamily', op: 'in', value: f.subfamilies.join(','), closest: !annotated })
+    if (f.hostGroups?.length) c.push({ field: 'host_group', value: f.hostGroups.join(',') })
+    if (f.environments?.length) c.push({ field: 'environment', value: f.environments.join(',') })
+    if (f.similarityEnabled && !annotated) {
+      if (f.pidentMin != null) c.push({ field: 'closest_pident', op: 'gte', value: String(f.pidentMin) })
+      if (f.qcovMin != null) c.push({ field: 'closest_qcov', op: 'gte', value: String(f.qcovMin) })
+    }
+    return c
+  }
+
+  // Target ids for a bulk action: the explicit row selection if any, else ALL
+  // ids in the current view (the active search/collection snapshot, or — for a
+  // plain panel-filtered listing — every id matching those filters).
+  const resolveTargets = async (): Promise<string[]> => {
+    if (selectedTargets && selectedTargets.length > 0) return selectedTargets
+    if (targetsSnapshot && targetsSnapshot.length > 0) return targetsSnapshot
+    try {
+      const r = await fetch('/api/proteins/query', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conditions: filtersToConditions(filters), idsOnly: true }),
+      })
+      if (!r.ok) return []
+      const d = await r.json()
+      return Array.isArray(d.ids) ? d.ids : []
+    } catch { return [] }
   }
 
   const handleCreateFromMenu = async () => {
     const name = newCollectionName && newCollectionName.trim() ? newCollectionName.trim() : null
     if (!name) { showToast('info', 'Enter a name for the new collection'); return }
-    const targetsToAdd = getTargetsToAdd()
-    if (!targetsToAdd || targetsToAdd.length === 0) { showToast('info', 'Select rows to add to a collection'); return }
+    const targetsToAdd = await resolveTargets()
+    if (!targetsToAdd.length) { showToast('info', 'Nothing to add — no matching records'); return }
     await createNewCollectionAndAdd(name, targetsToAdd, false)
   }
 
   const handleAppendFromMenu = async (id: string) => {
-    const targetsToAdd = getTargetsToAdd()
-    if (!targetsToAdd || targetsToAdd.length === 0) { showToast('info', 'Select rows to add to a collection'); return }
+    const targetsToAdd = await resolveTargets()
+    if (!targetsToAdd.length) { showToast('info', 'Nothing to add — no matching records'); return }
     await appendToCollectionById(id, targetsToAdd)
   }
 
@@ -436,28 +466,37 @@ export default function TablePage() {
   const handleApplyFilters = (newFilters: any) => {
     setFilters((prev) => ({ ...prev, ...(newFilters as any) }))
     setTargetsSnapshot(null)
+    setSearchActive(null)
     setPageIndex(0)
   }
 
-  // Full-text search: resolve query -> mcrdb_id list, load them as a snapshot.
-  const runSearch = async (q: string) => {
-    const query = q.trim()
-    setSearchQuery(query)
-    if (!query) { setTargetsSnapshot(null); setPageIndex(0); return }
+  // Advanced search: compile conditions -> matching mcrdb_id list, load via the
+  // snapshot path (search takes over from the panel's family/subfamily filters).
+  const runSearch = async (conditions: any[], label: string) => {
+    if (!conditions || conditions.length === 0) { setTargetsSnapshot(null); setSearchActive(null); setPageIndex(0); return }
     try {
-      const r = await fetch(`/api/proteins/search?q=${encodeURIComponent(query)}`)
+      const r = await fetch('/api/proteins/query', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conditions, idsOnly: true }),
+      })
       if (!r.ok) { showToast('error', 'Search failed'); return }
       const d = await r.json()
       const ids: string[] = Array.isArray(d.ids) ? d.ids : []
-      // search overrides lineage filters; results come in via the snapshot path
       setFilters((prev) => ({ ...prev, families: [], subfamilies: [] }))
       setTargetsSnapshot(ids)
+      setSearchActive({ label, count: ids.length })
       setPageIndex(0)
       if (ids.length === 0) showToast('info', 'No matches found')
     } catch (e) {
       showToast('error', 'Search failed')
     }
   }
+  const clearSearch = () => { setTargetsSnapshot(null); setSearchActive(null); setPageIndex(0) }
+
+  // Bulk-action target count: explicit selection, else the whole filtered view.
+  const bulkSelected = (selectedTargets?.length ?? 0) > 0
+  const bulkCount = bulkSelected ? selectedTargets.length : total
+  const bulkLabel = bulkSelected ? bulkCount.toLocaleString() : `all ${bulkCount.toLocaleString()}`
 
   return (
     <main className="w-full mx-auto px-4">
@@ -474,19 +513,6 @@ export default function TablePage() {
         <h1 className="text-2xl font-bold">Protein table</h1>
 
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1">
-            <input
-              type="search"
-              defaultValue={searchQuery}
-              placeholder="Search organism, strain, host, product…"
-              onKeyDown={(e) => { if (e.key === 'Enter') runSearch((e.target as HTMLInputElement).value) }}
-              className="h-9 px-3 rounded border bg-background text-sm w-72"
-            />
-            {searchQuery ? (
-              <button className="text-xs px-2 py-1 rounded border hover:bg-accent" onClick={() => runSearch('')} title="Clear search">✕</button>
-            ) : null}
-          </div>
-
           <TableWithColumnSelector
             data={data}
             total={total}
@@ -507,7 +533,7 @@ export default function TablePage() {
           <div className="flex items-center gap-2">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="text-xs px-2 py-1">Add to collection</Button>
+                <Button variant="outline" size="sm" className="text-xs px-2 py-1">Add {bulkLabel} to collection</Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent className="w-72 p-2">
                 <div className="px-1 py-1">
@@ -537,9 +563,10 @@ export default function TablePage() {
             <button
               className="px-4 py-2 rounded bg-primary text-primary-foreground hover:bg-primary/80 border border-primary/40 transition-colors text-sm"
               onClick={async () => {
-                if (!selectedTargets || selectedTargets.length === 0) { showToast('info', 'Select rows to export'); return }
+                const targets = await resolveTargets()
+                if (!targets.length) { showToast('info', 'Nothing to export — no matching records'); return }
                 try {
-                  const body: any = { targets: selectedTargets }
+                  const body: any = { targets }
                   if (selectedColumns.length > 0) body.columns = selectedColumns
                   const r = await fetch('/api/proteins/export', {
                     method: 'POST',
@@ -562,7 +589,7 @@ export default function TablePage() {
                 }
               }}
             >
-              Download CSV
+              Download {bulkLabel} CSV
             </button>
           </div>
         </div>
@@ -574,6 +601,8 @@ export default function TablePage() {
       />
 
       <div className="flex flex-col gap-4">
+        <SearchBuilder onRun={runSearch} onClear={clearSearch} activeCount={searchActive ? searchActive.count : null} />
+
         <div className="w-full flex items-center justify-between">
           <FiltersPanel
             initialFamilies={filters.families}

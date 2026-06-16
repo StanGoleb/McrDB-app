@@ -185,6 +185,16 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
     set(on ? Array.from(new Set([...arr, val])) : arr.filter(x => x !== val))
   }
 
+  // Selecting a subfamily implies its family (e.g. mcr-1.1 -> mcr-1); family=any
+  // with an exact subfamily makes no sense.
+  function toggleSubfamily(sub: string, on: boolean) {
+    setSelectedSubfamilies((prev) => on ? Array.from(new Set([...prev, sub])) : prev.filter((x) => x !== sub))
+    if (on) {
+      const fam = sub.split('.')[0]
+      setSelectedFamilies((prev) => (prev.includes(fam) ? prev : [...prev, fam]))
+    }
+  }
+
   function apply() {
     const finalSimilarity = annotatedOnly ? false : similarityEnabled
     const payload: FiltersPayload = {
@@ -281,32 +291,8 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
               <PopoverContent className="rounded border bg-background p-2 max-h-56 overflow-auto w-56">
                 {subfamilies.map((s) => (
                   <label key={s} className="flex items-center gap-2 py-1">
-                    <Checkbox checked={selectedSubfamilies.includes(s)} onCheckedChange={(v: any) => toggle(selectedSubfamilies, setSelectedSubfamilies, s, Boolean(v))} />
+                    <Checkbox checked={selectedSubfamilies.includes(s)} onCheckedChange={(v: any) => toggleSubfamily(s, Boolean(v))} />
                     <span className="text-sm">{s}</span>
-                  </label>
-                ))}
-              </PopoverContent>
-            </Popover>
-          )}
-        </div>
-
-        <div className="flex flex-col w-56">
-          <label className="text-sm text-muted-foreground mb-1">Host</label>
-          {hosts.length === 0 ? (
-            <div className="text-xs text-muted-foreground">Loading hosts…</div>
-          ) : (
-            <Popover>
-              <PopoverTrigger>
-                <div className="border-input rounded-md border px-3 py-2 text-sm w-56 flex items-center justify-between">
-                  <div className="truncate">{selectedHosts.length ? selectedHosts.join(', ') : '— any —'}</div>
-                  <div className="text-muted-foreground">▾</div>
-                </div>
-              </PopoverTrigger>
-              <PopoverContent className="rounded border bg-background p-2 max-h-56 overflow-auto w-56">
-                {hosts.map((h) => (
-                  <label key={h} className="flex items-center gap-2 py-1">
-                    <Checkbox checked={selectedHosts.includes(h)} onCheckedChange={(v: any) => toggle(selectedHosts, setSelectedHosts, h, Boolean(v))} />
-                    <span className="text-sm">{h}</span>
                   </label>
                 ))}
               </PopoverContent>
@@ -350,17 +336,6 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
               ))}
             </PopoverContent>
           </Popover>
-
-          <label className="text-sm text-muted-foreground mt-3 mb-1">Collection year</label>
-          <div className="flex items-center gap-2">
-            <input type="number" inputMode="numeric" placeholder={yearRange.min != null ? String(yearRange.min) : 'from'}
-              value={yearMin ?? ''} onChange={(e) => setYearMin(e.target.value ? Number(e.target.value) : null)}
-              className="h-9 w-24 px-2 rounded border bg-background text-sm" />
-            <span className="text-muted-foreground">–</span>
-            <input type="number" inputMode="numeric" placeholder={yearRange.max != null ? String(yearRange.max) : 'to'}
-              value={yearMax ?? ''} onChange={(e) => setYearMax(e.target.value ? Number(e.target.value) : null)}
-              className="h-9 w-24 px-2 rounded border bg-background text-sm" />
-          </div>
         </div>
 
         <div className="flex flex-col w-56">
