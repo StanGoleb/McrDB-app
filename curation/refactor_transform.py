@@ -256,7 +256,6 @@ COL_ORDER = [
     "src_geo_loc_name", "src_country", "src_lat_lon",
     "src_collection_date", "src_isolation_source", "src_host",
     "src_plasmid", "src_note", "src_db_xref", "src_submitter_seqid", "src_mol_type",
-    "genomad_chromosome_score", "genomad_plasmid_score", "genomad_virus_score", "genomad_classification",
     "mcrdb_source_protein_accessions", "mcrdb_source_nucleotide_accessions", "mcrdb_source_dbs",
     "src_protein_sequence", "mcrdb_query_sequence",
 ]
@@ -298,6 +297,9 @@ def build_genome_link(records):
 
 def to_dataframe(records):
     df = pd.DataFrame(records).rename(columns=RENAME)
+    # geNomad is a contig-wide annotation and lives in genomes.sqlite; it was
+    # never populated for proteins, so drop the empty genomad_* columns here.
+    df = df.drop(columns=[c for c in df.columns if c.startswith("genomad_")], errors="ignore")
     if "mcrdb_collection_year" in df.columns:
         df["mcrdb_collection_year"] = df["mcrdb_collection_year"].astype("Int64")  # nullable int, no 2016.0
     cols = [c for c in COL_ORDER if c in df.columns] + [c for c in df.columns if c not in COL_ORDER]
