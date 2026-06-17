@@ -120,11 +120,10 @@ export default function FamilyUpset({ families = [], subfamilies = [] }: { famil
                           {inLine && (
                             <div className="absolute" style={{ left: "50%", top: 0, bottom: 0, width: 2, transform: "translateX(-50%)", background: "rgba(130,130,130,0.45)" }} />
                           )}
-                          <div title={c > 0 ? `${f} x${c} - ${sig.count.toLocaleString()} ${data.unitLabel}` : ""}
-                            className="relative rounded-full flex items-center justify-center"
-                            style={{ width: DOT, height: DOT, background: c > 0 ? copyColor(c) : "transparent", border: c > 0 ? "1px solid rgba(0,0,0,0.15)" : "1px solid var(--border)", opacity: c > 0 ? 1 : 0.4 }}>
-                            {c > 1 && <span className="text-[9px] font-bold leading-none" style={{ color: c >= 5 ? "white" : "rgb(120,20,20)" }}>{c}</span>}
-                          </div>
+                          <div title={c > 0 ? `${f} in this combination: ${c} cop${c === 1 ? "y" : "ies"} - ${sig.count.toLocaleString()} ${data.unitLabel}` : ""}
+                            className="rounded-full"
+                            style={{ width: DOT, height: DOT, background: c > 0 ? copyColor(c) : "transparent", border: c > 0 ? "1px solid rgba(0,0,0,0.15)" : "1px solid var(--border)", opacity: c > 0 ? 1 : 0.4 }} />
+
                         </div>
                       )
                     })}
