@@ -6,10 +6,12 @@ type Sig = { families: Record<string, number>; count: number }
 type UpsetData = {
   level: string
   minCds: number
+  granularity: "family" | "subfamily"
   families: string[]
   signatures: Sig[]
   totalUnits: number
   unitLabel: string
+  filtered: boolean
 }
 
 const BAR_H = 80
@@ -27,21 +29,27 @@ function copyColor(c: number): string {
   return scale[Math.min(c, 6) - 1] || scale[0]
 }
 
-export default function FamilyUpset() {
+export default function FamilyUpset({ families = [], subfamilies = [] }: { families?: string[]; subfamilies?: string[] }) {
   const [level, setLevel] = React.useState<"assembly" | "contig">("assembly")
   const [data, setData] = React.useState<UpsetData | null>(null)
   const [loading, setLoading] = React.useState(false)
 
+  const famKey = (families ?? []).join(",")
+  const subKey = (subfamilies ?? []).join(",")
+
   React.useEffect(() => {
     let mounted = true
     setLoading(true)
-    fetch(`/api/metadata/cooccurrence?level=${level}`, { cache: "no-store" })
+    const p = new URLSearchParams({ level })
+    if (famKey) p.set("family", famKey)
+    if (subKey) p.set("subfamily", subKey)
+    fetch(`/api/metadata/cooccurrence?${p.toString()}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((d: UpsetData) => { if (mounted) setData(d?.families ? d : null) })
       .catch(() => { if (mounted) setData(null) })
       .finally(() => { if (mounted) setLoading(false) })
     return () => { mounted = false }
-  }, [level])
+  }, [level, famKey, subKey])
 
   const fams = data?.families ?? []
   const sigs = data?.signatures ?? []
@@ -51,7 +59,8 @@ export default function FamilyUpset() {
     <div className="w-full">
       <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
         <div className="text-sm text-muted-foreground">
-          mcr family combinations per {data?.unitLabel?.replace(/s$/, "") ?? "unit"}.
+          mcr {data?.granularity ?? "family"} combinations per {data?.unitLabel?.replace(/s$/, "") ?? "unit"}
+          {data?.filtered ? <> containing the selected {data.granularity}</> : null}.
           {data && (
             <> Showing <span className="text-foreground font-medium">{sigs.length}</span> combinations
               across <span className="text-foreground font-medium">{data.totalUnits.toLocaleString()}</span> {data.unitLabel} with 2 or more mcr CDS.</>

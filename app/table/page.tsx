@@ -642,8 +642,8 @@ export default function TablePage() {
               <AccordionTrigger className="rounded-md border border-primary/20 bg-card px-3 py-1">Map</AccordionTrigger>
               <AccordionContent className="bg-card rounded border border-primary/20 p-3">
                 <MapWrapper
-                  family={filters.families && filters.families.length > 0 ? filters.families[0] : null}
-                  subfamily={filters.subfamilies && filters.subfamilies.length > 0 ? filters.subfamilies[0] : null}
+                  families={filters.families ?? []}
+                  subfamilies={filters.subfamilies ?? []}
                 />
               </AccordionContent>
             </AccordionItem>
@@ -655,7 +655,7 @@ export default function TablePage() {
             <AccordionItem value="cooc">
               <AccordionTrigger className="rounded-md border border-primary/20 bg-card px-3 py-1">Family combinations (UpSet)</AccordionTrigger>
               <AccordionContent className="bg-card rounded border border-primary/20 p-3">
-                <FamilyUpset />
+                <FamilyUpset families={filters.families ?? []} subfamilies={filters.subfamilies ?? []} />
               </AccordionContent>
             </AccordionItem>
           </Accordion>
