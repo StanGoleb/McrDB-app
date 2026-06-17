@@ -7,7 +7,7 @@ import TableBreadcrumb from '@/app/components/TableBreadcrumb'
 import { TableWithColumnSelector } from './TableWithColumnSelector'
 import FiltersPanel from './FiltersPanel'
 import SearchBuilder from './SearchBuilder'
-import CooccurrenceHeatmap from './CooccurrenceHeatmap'
+import FamilyUpset from './FamilyUpset'
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion'
 import {
   DropdownMenu,
@@ -653,9 +653,9 @@ export default function TablePage() {
         <div className="w-full">
           <Accordion type="single" collapsible>
             <AccordionItem value="cooc">
-              <AccordionTrigger className="rounded-md border border-primary/20 bg-card px-3 py-1">Family co-occurrence</AccordionTrigger>
+              <AccordionTrigger className="rounded-md border border-primary/20 bg-card px-3 py-1">Family combinations (UpSet)</AccordionTrigger>
               <AccordionContent className="bg-card rounded border border-primary/20 p-3">
-                <CooccurrenceHeatmap />
+                <FamilyUpset />
               </AccordionContent>
             </AccordionItem>
           </Accordion>

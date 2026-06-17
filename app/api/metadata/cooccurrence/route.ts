@@ -1,14 +1,17 @@
 import { NextResponse } from 'next/server'
 import { getDb } from '@/lib/server/db'
 
-// Family co-occurrence matrix: how often two mcr families are found together in
-// the same assembly (genome) or the same nucleotide (contig). Diagonal = total
-// units carrying that family; off-diagonal[i][j] = units carrying BOTH.
+// UpSet-style data for mcr family combinations: per unit (assembly genome, or
+// nucleotide contig) the multiset of closest families {family: copy_count};
+// units sharing the same multiset form a "signature". Returns signatures sorted
+// by how many units carry them, restricted to units with >= minCds mcr CDS
+// (multi-CDS), matching the original multicds UpSet analysis.
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url)
     const level = url.searchParams.get('level') === 'contig' ? 'contig' : 'assembly'
     const unitCol = level === 'contig' ? 'src_nucleotide_accession' : 'src_assembly_accession'
+    const minCds = Math.max(1, parseInt(url.searchParams.get('minCds') || '2', 10) || 2)
 
     const db = getDb('proteins')
     const rows = db.prepare(
@@ -19,40 +22,39 @@ export async function GET(request: Request) {
           AND LOWER(mcrdb_closest_family) <> 'missing'`
     ).all() as Array<{ unit: string; fam: string }>
 
-    const unitToFams = new Map<string, Set<string>>()
+    const unitCounts = new Map<string, Map<string, number>>()
     for (const r of rows) {
-      let s = unitToFams.get(r.unit)
-      if (!s) { s = new Set(); unitToFams.set(r.unit, s) }
-      s.add(r.fam)
+      let m = unitCounts.get(r.unit)
+      if (!m) { m = new Map(); unitCounts.set(r.unit, m) }
+      m.set(r.fam, (m.get(r.fam) || 0) + 1)
     }
 
     const numOf = (s: string) => { const m = s.match(/(\d+)/); return m ? parseInt(m[1], 10) : 0 }
-    const famSet = new Set<string>()
-    for (const s of unitToFams.values()) for (const f of s) famSet.add(f)
-    const families = Array.from(famSet).sort((a, b) => (numOf(a) - numOf(b)) || a.localeCompare(b))
-    const idx = new Map(families.map((f, i) => [f, i] as const))
-    const n = families.length
-
-    const matrix: number[][] = Array.from({ length: n }, () => new Array(n).fill(0))
-    let coUnits = 0
-    for (const s of unitToFams.values()) {
-      const ids = Array.from(s).map((f) => idx.get(f)!).sort((a, b) => a - b)
-      if (ids.length >= 2) coUnits++
-      for (let i = 0; i < ids.length; i++) {
-        matrix[ids[i]][ids[i]]++
-        for (let j = i + 1; j < ids.length; j++) {
-          matrix[ids[i]][ids[j]]++
-          matrix[ids[j]][ids[i]]++
-        }
-      }
+    const sigMap = new Map<string, { families: Record<string, number>; count: number }>()
+    let totalUnits = 0
+    for (const m of unitCounts.values()) {
+      let total = 0
+      for (const c of m.values()) total += c
+      if (total < minCds) continue
+      totalUnits++
+      const fams = Array.from(m.entries()).sort((a, b) => a[0].localeCompare(b[0]))
+      const key = fams.map(([f, c]) => `${f}:${c}`).join('|')
+      let s = sigMap.get(key)
+      if (!s) { s = { families: Object.fromEntries(fams), count: 0 }; sigMap.set(key, s) }
+      s.count++
     }
+
+    const signatures = Array.from(sigMap.values()).sort((a, b) => b.count - a.count)
+    const famSet = new Set<string>()
+    for (const s of signatures) for (const f of Object.keys(s.families)) famSet.add(f)
+    const families = Array.from(famSet).sort((a, b) => (numOf(a) - numOf(b)) || a.localeCompare(b))
 
     return NextResponse.json({
       level,
+      minCds,
       families,
-      matrix,
-      totalUnits: unitToFams.size,
-      coUnits,
+      signatures,
+      totalUnits,
       unitLabel: level === 'contig' ? 'contigs' : 'assemblies',
     })
   } catch (err: any) {
