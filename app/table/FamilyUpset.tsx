@@ -14,13 +14,15 @@ type UpsetData = {
   filtered: boolean
 }
 
-const BAR_H = 80
-const BAR_AREA = 98
-const ROW_H = 28
-const COL_W = 30
-const LABEL_W = 64
+const BAR_H = 110       // top intersection-bar height
+const BAR_AREA = 134    // top area (bar + count label)
+const ROW_H = 34
+const COL_W = 36
+const LABEL_W = 76
+const RIGHT_W = 150     // right set-size area width
+const RIGHT_BAR_W = 96  // max horizontal bar length
+const DOT = 20
 
-// copy-count -> colour (sequential, capped at 6+)
 function copyColor(c: number): string {
   const scale = [
     "rgb(254,224,210)", "rgb(252,187,161)", "rgb(252,146,114)",
@@ -55,8 +57,17 @@ export default function FamilyUpset({ families = [], subfamilies = [] }: { famil
   const sigs = data?.signatures ?? []
   const maxCount = sigs.length ? sigs[0].count : 1
 
+  // set sizes = total units carrying each family/subfamily (sum across signatures)
+  const setSize = React.useMemo(() => {
+    const s: Record<string, number> = {}
+    for (const f of fams) s[f] = 0
+    for (const sig of sigs) for (const f of Object.keys(sig.families)) s[f] = (s[f] || 0) + sig.count
+    return s
+  }, [data])
+  const maxSet = Math.max(1, ...Object.values(setSize))
+
   return (
-    <div className="w-full">
+    <div className="w-full max-w-5xl mx-auto">
       <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
         <div className="text-sm text-muted-foreground">
           mcr {data?.granularity ?? "family"} combinations per {data?.unitLabel?.replace(/s$/, "") ?? "unit"}
@@ -80,54 +91,59 @@ export default function FamilyUpset({ families = [], subfamilies = [] }: { famil
 
       {!loading && data && sigs.length > 0 && (
         <div className="flex">
-          {/* left family labels */}
+          {/* left labels */}
           <div style={{ width: LABEL_W }} className="shrink-0">
-            <div style={{ height: BAR_AREA }} />
+            <div style={{ height: BAR_AREA }} className="flex items-end justify-end pb-1 pr-2 text-[10px] text-muted-foreground">intersection</div>
             {fams.map((f) => (
-              <div key={f} style={{ height: ROW_H }} className="flex items-center justify-end pr-2 font-mono text-xs text-muted-foreground">{f}</div>
+              <div key={f} style={{ height: ROW_H }} className="flex items-center justify-end pr-2 font-mono text-sm text-muted-foreground">{f}</div>
             ))}
           </div>
 
-          {/* signature columns */}
-          <div className="flex overflow-x-auto">
-            {sigs.map((sig, si) => {
-              const filled = fams.map((f, i) => ((sig.families[f] || 0) > 0 ? i : -1)).filter((i) => i >= 0)
-              const minI = Math.min(...filled), maxI = Math.max(...filled)
-              const barH = Math.max(2, Math.round((Math.sqrt(sig.count) / Math.sqrt(maxCount)) * BAR_H))
-              return (
-                <div key={si} style={{ width: COL_W }} className="shrink-0">
-                  {/* bar */}
-                  <div style={{ height: BAR_AREA }} className="flex flex-col items-center justify-end">
-                    <div className="text-[9px] text-muted-foreground leading-none mb-0.5 tabular-nums">{sig.count.toLocaleString()}</div>
-                    <div className="w-3 rounded-t bg-primary/70" style={{ height: barH }}
-                      title={`${sig.count.toLocaleString()} ${data.unitLabel}`} />
-                  </div>
-                  {/* dots */}
-                  {fams.map((f, i) => {
-                    const c = sig.families[f] || 0
-                    const inLine = filled.length > 1 && i >= minI && i <= maxI
-                    return (
-                      <div key={f} style={{ height: ROW_H }} className="relative flex items-center justify-center">
-                        {inLine && (
-                          <div className="absolute" style={{ left: "50%", top: 0, bottom: 0, width: 2, transform: "translateX(-50%)", background: "rgba(130,130,130,0.45)" }} />
-                        )}
-                        <div
-                          title={c > 0 ? `${f} x${c} - ${sig.count.toLocaleString()} ${data.unitLabel}` : ""}
-                          className="relative rounded-full flex items-center justify-center"
-                          style={{
-                            width: 16, height: 16,
-                            background: c > 0 ? copyColor(c) : "transparent",
-                            border: c > 0 ? "1px solid rgba(0,0,0,0.15)" : "1px solid var(--border)",
-                            opacity: c > 0 ? 1 : 0.45,
-                          }}
-                        >
-                          {c > 1 && (
-                            <span className="text-[8px] font-bold leading-none" style={{ color: c >= 5 ? "white" : "rgb(120,20,20)" }}>{c}</span>
+          {/* middle: scrollable signature columns */}
+          <div className="flex-1 min-w-0 overflow-x-auto">
+            <div className="flex">
+              {sigs.map((sig, si) => {
+                const filled = fams.map((f, i) => ((sig.families[f] || 0) > 0 ? i : -1)).filter((i) => i >= 0)
+                const minI = Math.min(...filled), maxI = Math.max(...filled)
+                const barH = Math.max(2, Math.round((Math.sqrt(sig.count) / Math.sqrt(maxCount)) * BAR_H))
+                return (
+                  <div key={si} style={{ width: COL_W }} className="shrink-0">
+                    <div style={{ height: BAR_AREA }} className="flex flex-col items-center justify-end">
+                      <div className="text-[10px] text-muted-foreground leading-none mb-0.5 tabular-nums">{sig.count.toLocaleString()}</div>
+                      <div className="w-3.5 rounded-t bg-primary/70" style={{ height: barH }} title={`${sig.count.toLocaleString()} ${data.unitLabel}`} />
+                    </div>
+                    {fams.map((f, i) => {
+                      const c = sig.families[f] || 0
+                      const inLine = filled.length > 1 && i >= minI && i <= maxI
+                      return (
+                        <div key={f} style={{ height: ROW_H }} className="relative flex items-center justify-center">
+                          {inLine && (
+                            <div className="absolute" style={{ left: "50%", top: 0, bottom: 0, width: 2, transform: "translateX(-50%)", background: "rgba(130,130,130,0.45)" }} />
                           )}
+                          <div title={c > 0 ? `${f} x${c} - ${sig.count.toLocaleString()} ${data.unitLabel}` : ""}
+                            className="relative rounded-full flex items-center justify-center"
+                            style={{ width: DOT, height: DOT, background: c > 0 ? copyColor(c) : "transparent", border: c > 0 ? "1px solid rgba(0,0,0,0.15)" : "1px solid var(--border)", opacity: c > 0 ? 1 : 0.4 }}>
+                            {c > 1 && <span className="text-[9px] font-bold leading-none" style={{ color: c >= 5 ? "white" : "rgb(120,20,20)" }}>{c}</span>}
+                          </div>
                         </div>
-                      </div>
-                    )
-                  })}
+                      )
+                    })}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* right: set-size bars (total occurrences per family) */}
+          <div style={{ width: RIGHT_W }} className="shrink-0 pl-3">
+            <div style={{ height: BAR_AREA }} className="flex items-end pb-1 text-[10px] text-muted-foreground">set size</div>
+            {fams.map((f) => {
+              const v = setSize[f] || 0
+              const w = Math.max(2, Math.round((Math.sqrt(v) / Math.sqrt(maxSet)) * RIGHT_BAR_W))
+              return (
+                <div key={f} style={{ height: ROW_H }} className="flex items-center gap-1" title={`${f}: ${v.toLocaleString()} ${data.unitLabel}`}>
+                  <div className="rounded-r bg-primary/70" style={{ width: w, height: 12 }} />
+                  <span className="text-[10px] text-muted-foreground tabular-nums">{v.toLocaleString()}</span>
                 </div>
               )
             })}
@@ -136,8 +152,8 @@ export default function FamilyUpset({ families = [], subfamilies = [] }: { famil
       )}
 
       {!loading && data && sigs.length > 0 && (
-        <div className="flex items-center gap-3 mt-3 text-xs text-muted-foreground flex-wrap">
-          <span>Bar = number of {data.unitLabel} (sqrt-scaled). Dot colour = copies of that family:</span>
+        <div className="flex items-center justify-center gap-3 mt-4 text-xs text-muted-foreground flex-wrap">
+          <span>Top bar = {data.unitLabel} per combination; right bar = total {data.unitLabel} per {data.granularity} (both sqrt-scaled). Dot colour = copies:</span>
           {[1, 2, 3, 4, 5, 6].map((c) => (
             <span key={c} className="inline-flex items-center gap-1">
               <span className="rounded-full inline-block" style={{ width: 12, height: 12, background: copyColor(c), border: "1px solid rgba(0,0,0,0.15)" }} />
