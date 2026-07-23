@@ -1,0 +1,78 @@
+'use client'
+
+import * as React from 'react'
+import Link from 'next/link'
+import { useParams } from 'next/navigation'
+import BackLink from '@/app/components/BackLink'
+
+type Item = { contig: string; assembly: string; mcr_family: string | null; mcr_subfamily: string | null; closest_subfamily: string | null }
+
+export default function VariantContigsPage() {
+  const params = useParams()
+  const id = String(params?.id ?? '')
+  const v = String(params?.v ?? '')
+  const [data, setData] = React.useState<{ total: number; count: number; items: Item[] } | null>(null)
+  const [error, setError] = React.useState<string | null>(null)
+
+  React.useEffect(() => {
+    let alive = true
+    fetch(`/api/group/${encodeURIComponent(id)}/variant/${encodeURIComponent(v)}`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => { if (alive) { if (d?.error) setError(String(d.error)); else setData(d) } })
+      .catch(() => { if (alive) setError('Failed to load.') })
+    return () => { alive = false }
+  }, [id, v])
+
+  return (
+    <main className="w-full mx-auto max-w-4xl px-4 py-6 space-y-4">
+      <div>
+        <h1 className="text-2xl font-bold">Contigs with this arrangement</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Every mcr contig carrying variant {Number(v) + 1} of neighbourhood group #{id}: they share the same set of
+          flanking gene orthologues, so the arrangement drawn for this variant applies to all of them.
+        </p>
+        <BackLink
+          fallbackHref={`/group/${encodeURIComponent(id)}`}
+          fallbackLabel="← back to the arrangement"
+          className="text-sm text-primary underline-offset-4 hover:underline"
+        />
+      </div>
+
+      {error && <div className="rounded border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-700 dark:text-rose-300">{error}</div>}
+      {!data && !error && <p className="text-sm text-muted-foreground">Loading…</p>}
+
+      {data && (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {data.total.toLocaleString()} contig{data.total === 1 ? '' : 's'}
+            {data.count < data.total && <> (showing the first {data.count.toLocaleString()})</>}
+          </p>
+          <div className="overflow-x-auto rounded-lg border">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 text-left">
+                <tr>
+                  <th className="px-3 py-2 font-medium">Assembly</th>
+                  <th className="px-3 py-2 font-medium">Contig</th>
+                  <th className="px-3 py-2 font-medium">mcr</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((m) => (
+                  <tr key={m.contig} className="border-t">
+                    <td className="px-3 py-1.5">
+                      <Link className="font-mono text-xs text-primary underline-offset-4 hover:underline" href={`/genomes/${encodeURIComponent(m.assembly)}`}>
+                        {m.assembly}
+                      </Link>
+                    </td>
+                    <td className="px-3 py-1.5 font-mono text-xs">{m.contig}</td>
+                    <td className="px-3 py-1.5">{m.mcr_subfamily || m.mcr_family || m.closest_subfamily || '-'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </main>
+  )
+}

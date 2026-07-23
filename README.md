@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# MCRDB
 
-## Getting Started
+A database and browser for **mcr** genes (mobile colistin resistance): curated protein
+records, their genomic context, and tools for comparing the genetic neighbourhoods in
+which mcr occurs.
 
-First, run the development server:
+This repository holds the web application. The analysis pipeline that builds the
+databases runs separately on an HPC cluster and is not part of it.
+
+## What it does
+
+**Protein records.** A curated table of mcr proteins with source metadata (organism,
+host, geography, collection date), the depositor's family/subfamily annotation and
+MCRDB's own closest-reference call from an MMseqs2 search. Filtering, typed and
+structured search (`AND` / `OR` / `NOT`), column selection, CSV export and user-defined
+collections.
+
+**Genomes.** Assemblies and contigs carrying mcr, with per-gene hits from AMRFinderPlus
+(antibiotic resistance), MetHMM (metal resistance), geNomad (plasmid / chromosome /
+virus), MOB-suite (mobility) and transposon detection. Every contig gets an interactive,
+to-scale gene map of its mcr neighbourhood.
+
+**Gene neighbourhoods.** The genes flanking each mcr were clustered by *sequence*
+(MMseqs2 orthologue clustering), the loci grouped into similarity groups, and each group
+is rendered as a to-scale arrangement comparison, so related but non-identical genetic
+contexts can be traced from any contig.
+
+**Sequence search.** Paste a protein sequence to align it against the curated set with
+MMseqs2, one query at a time.
+
+**Comparative analysis.** Pairwise identity matrices between mcr reference prototypes at
+family and subfamily level, contig-length distributions and family co-occurrence.
+
+## Running it
+
+The application is containerised and expects the databases to be mounted read-only.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env          # set MCRDB_HOST_DATA_DIR to your data directory
+docker compose build
+docker compose up -d
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+It listens on port 3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Data
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The databases are **not** in this repository (they are several gigabytes). Place the
+following in the directory referenced by `MCRDB_HOST_DATA_DIR`:
 
-## Learn More
+| File | Contents |
+|---|---|
+| `proteins.sqlite` | curated mcr protein records |
+| `genomes.sqlite` | assemblies, contigs, gene hits, neighbourhood groups |
+| `mmseqs_index.sqlite` | precomputed MMseqs2 hits |
+| `mcrdb_proteins.fasta` | all mcr protein sequences, for local BLAST or MMseqs2 |
+| `clinker_groups/` | precomputed per-group comparison figures (optional) |
 
-To learn more about Next.js, take a look at the following resources:
+All of these are served from the application's Downloads page.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Notes on the API
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+`/api/*` is restricted to same-origin requests (see `middleware.ts`): the interface works
+normally while the endpoints are not exposed for bulk external use. Bulk access is
+intended through the Downloads page, which serves whole-database bundles, a CSV of the
+protein table and a FASTA of all sequences.
 
-## Deploy on Vercel
+## Stack
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Next.js 16 (App Router) and React 19, Tailwind CSS v4 with shadcn/ui, TanStack Table,
+better-sqlite3 for read-only database access, MMseqs2 for sequence search, in a
+standalone Docker image.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## License
+
+MIT, see [LICENSE](LICENSE).

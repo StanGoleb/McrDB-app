@@ -70,8 +70,8 @@ export default function MapWrapper({ families = null, subfamilies = null }: MapW
     <div className="w-full max-w-4xl mx-auto my-4">
       <div className="flex items-center justify-end gap-2 mb-2 text-sm text-muted-foreground">
         <label className="flex items-center gap-2 cursor-pointer">
-          <input type="checkbox" checked={showBreakdown} onChange={(e) => setShowBreakdown(e.target.checked)} />
-          Show {breakdownBy} breakdown on hover
+          <input type="checkbox" className="accent-primary size-4" checked={showBreakdown} onChange={(e) => setShowBreakdown(e.target.checked)} />
+          {breakdownBy} breakdown on hover
         </label>
       </div>
       <div style={{ height: wrapperHeight }}>

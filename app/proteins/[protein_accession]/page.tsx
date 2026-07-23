@@ -3,6 +3,7 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
+import BackLink from '@/app/components/BackLink'
 
 type ProteinRow = Record<string, any>
 type GenomeRow = {
@@ -145,9 +146,7 @@ export default function ProteinDetailsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Link href="/table" className="px-3 py-2 rounded bg-secondary text-secondary-foreground hover:bg-secondary/80 border border-secondary/40 transition-colors text-sm">
-            Back to table
-          </Link>
+          <BackLink fallbackHref="/table" fallbackLabel="Back to table" />
           <Link href="/genomes" className="px-3 py-2 rounded bg-secondary text-secondary-foreground hover:bg-secondary/80 border border-secondary/40 transition-colors text-sm">
             Genomes
           </Link>

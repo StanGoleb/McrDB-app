@@ -12,7 +12,8 @@ import {
   type SortingState,
 } from "@tanstack/react-table"
 
-import { Button } from "@/components/ui/button"
+import { ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react"
+
 import {
   Table,
   TableBody,
@@ -21,6 +22,51 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+
+// Thin, muted sort indicator shared by sortable headers.
+function SortIcon({ state }: { state: false | "asc" | "desc" }) {
+  if (state === "asc") return <ChevronUp className="size-3.5 shrink-0 text-foreground/70" />
+  if (state === "desc") return <ChevronDown className="size-3.5 shrink-0 text-foreground/70" />
+  return <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground/40" />
+}
+
+// Pagination controls, rendered both above and below the table.
+function PaginationBar({ pageIndex, pageSize, pageCount, total, onChange }: {
+  pageIndex: number
+  pageSize: number
+  pageCount: number
+  total: number
+  onChange: (p: { pageIndex: number; pageSize: number }) => void
+}) {
+  const canPrev = pageIndex > 0
+  const canNext = pageIndex < pageCount - 1
+  const nav = "inline-flex h-8 w-8 items-center justify-center rounded border bg-background hover:bg-muted disabled:opacity-40 disabled:pointer-events-none transition-colors"
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 py-2 text-sm">
+      <div className="text-muted-foreground flex-1 tabular-nums">
+        Page {pageIndex + 1} of {pageCount} ({total.toLocaleString()} rows)
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="text-muted-foreground">Rows per page</span>
+        <select
+          className="h-8 rounded border bg-background px-2 text-sm"
+          value={pageSize}
+          onChange={(e) => onChange({ pageIndex: 0, pageSize: Number(e.target.value) })}
+        >
+          {PAGE_SIZE_OPTIONS.map((n) => (
+            <option key={n} value={n}>{n}</option>
+          ))}
+        </select>
+      </div>
+      <div className="flex items-center gap-1">
+        <button type="button" className={nav} title="First page" aria-label="First page" disabled={!canPrev} onClick={() => onChange({ pageIndex: 0, pageSize })}><ChevronsLeft className="size-4" /></button>
+        <button type="button" className={nav} title="Previous page" aria-label="Previous page" disabled={!canPrev} onClick={() => onChange({ pageIndex: Math.max(0, pageIndex - 1), pageSize })}><ChevronLeft className="size-4" /></button>
+        <button type="button" className={nav} title="Next page" aria-label="Next page" disabled={!canNext} onClick={() => onChange({ pageIndex: Math.min(pageCount - 1, pageIndex + 1), pageSize })}><ChevronRight className="size-4" /></button>
+        <button type="button" className={nav} title="Last page" aria-label="Last page" disabled={!canNext} onClick={() => onChange({ pageIndex: pageCount - 1, pageSize })}><ChevronsRight className="size-4" /></button>
+      </div>
+    </div>
+  )
+}
 
 const PAGE_SIZE_OPTIONS = [10, 20, 30, 50, 100]
 
@@ -116,6 +162,7 @@ export default function DataTable({ data, visibleColumns, total, pageIndex, page
       header: ({ table }) => (
         <input
           type="checkbox"
+          className="accent-primary size-4"
           aria-label="Select all rows on this page"
           checked={table.getIsAllRowsSelected()}
           ref={(el) => { if (el) el.indeterminate = table.getIsSomeRowsSelected() }}
@@ -125,6 +172,7 @@ export default function DataTable({ data, visibleColumns, total, pageIndex, page
       cell: ({ row }) => (
         <input
           type="checkbox"
+          className="accent-primary size-4"
           aria-label="Select row"
           checked={row.getIsSelected()}
           onChange={row.getToggleSelectedHandler()}
@@ -162,11 +210,10 @@ export default function DataTable({ data, visibleColumns, total, pageIndex, page
   }, [rowSelection, onSelectionChange])
 
   const pageCount = Math.max(1, Math.ceil(total / pageSize))
-  const canPrevious = pageIndex > 0
-  const canNext = pageIndex < pageCount - 1
 
   return (
     <div className="w-full bg-card rounded border border-primary/20 p-3">
+      <PaginationBar pageIndex={pageIndex} pageSize={pageSize} pageCount={pageCount} total={total} onChange={onPaginationChangeAction} />
       <div className="overflow-x-auto rounded-md border">
         <Table>
           <TableHeader>
@@ -180,11 +227,11 @@ export default function DataTable({ data, visibleColumns, total, pageIndex, page
                       {header.isPlaceholder ? null : (
                         canSort ? (
                           <button
-                            className="flex items-center gap-2"
+                            className="flex items-center gap-1.5 hover:text-foreground"
                             onClick={header.column.getToggleSortingHandler()}
                           >
                             {flexRender(header.column.columnDef.header, header.getContext())}
-                            <span className="text-xs">{sortState === 'asc' ? '▲' : sortState === 'desc' ? '▼' : ''}</span>
+                            <SortIcon state={sortState} />
                           </button>
                         ) : (
                           flexRender(header.column.columnDef.header, header.getContext())
@@ -217,38 +264,7 @@ export default function DataTable({ data, visibleColumns, total, pageIndex, page
           </TableBody>
         </Table>
       </div>
-      <div className="flex items-center justify-end space-x-3 py-4">
-        <div className="text-muted-foreground flex-1 text-sm">
-          Page {pageIndex + 1} of {pageCount} ({total} rows total)
-        </div>
-
-        <div className="flex items-center gap-2 text-sm">
-          <span className="text-muted-foreground">Rows per page</span>
-          <select
-            className="h-8 rounded border bg-background px-2 text-sm"
-            value={pageSize}
-            onChange={(e) => {
-              const newSize = Number(e.target.value)
-              onPaginationChangeAction({ pageIndex: 0, pageSize: newSize })
-            }}
-          >
-            {PAGE_SIZE_OPTIONS.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="space-x-2">
-          <Button variant="outline" size="sm" className="dark:bg-slate-700 dark:text-slate-200" onClick={() => onPaginationChangeAction({ pageIndex: Math.max(0, pageIndex - 1), pageSize })} disabled={!canPrevious}>
-            Previous
-          </Button>
-          <Button variant="outline" size="sm" className="dark:bg-slate-700 dark:text-slate-200" onClick={() => onPaginationChangeAction({ pageIndex: Math.min(pageCount - 1, pageIndex + 1), pageSize })} disabled={!canNext}>
-            Next
-          </Button>
-        </div>
-      </div>
+      <PaginationBar pageIndex={pageIndex} pageSize={pageSize} pageCount={pageCount} total={total} onChange={onPaginationChangeAction} />
     </div>
   )
 }

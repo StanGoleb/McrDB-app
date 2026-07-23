@@ -8,134 +8,59 @@ type TocItem = { id: string; label: string }
 
 export default function DocsPage() {
   const columns: DocItem[] = [
-    {
-      name: "mcrdb_id",
-      description: "Unique internal identifier for a protein record. Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
-    },
-    {
-      name: "src_protein_accession",
-      description: "Protein accession (used as the join key for MMseqs target hits).",
-    },
-    {
-      name: "mcrdb_query_accession",
-      description: "Reference/query accession associated with this record. Lorem ipsum dolor sit amet.",
-    },
-    {
-      name: "src_nucleotide_accession",
-      description: "Nucleotide accession linked to the protein record. Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
-    },
-    {
-      name: "src_assembly_accession",
-      description: "Assembly accession (when available). Lorem ipsum dolor sit amet.",
-    },
-    {
-      name: "src_product_name",
-      description: "Protein product annotation / name. Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
-    },
-    {
-      name: "src_mcr_family",
-      description: "MCR family (e.g. mcr-1) parsed from the NCBI product_name header of the source record. This reflects the depositor's annotation, not our own analysis.",
-    },
-    {
-      name: "src_mcr_subfamily",
-      description: "MCR subfamily (e.g. mcr-1.1) parsed from the NCBI product_name header of the source record. Depositor's annotation, not our own analysis.",
-    },
-    {
-      name: "mcrdb_closest_family",
-      description: "Closest MCR family determined by our MMseqs alignment against the reference set. This is MCRDB's own call.",
-    },
-    {
-      name: "mcrdb_closest_subfamily",
-      description: "Closest MCR subfamily determined by our MMseqs alignment against the reference set. This is MCRDB's own call.",
-    },
-    {
-      name: "mcrdb_closest_pident",
-      description: "Percent identity against the closest reference (closest_*).",
-    },
-    {
-      name: "mcrdb_closest_qcov",
-      description: "Query coverage against the closest reference (closest_*).",
-    },
-        {
-      name: "mcr-*_pident",
-      description: "Dynamic MMseqs-derived percent identity column for the selected family/subfamily filter. Lorem ipsum dolor sit amet.",
-    },
-    {
-      name: "mcr-*_qcov",
-      description: "Dynamic MMseqs-derived query coverage column for the selected family/subfamily filter. Lorem ipsum dolor sit amet.",
-    },
-    {
-      name: "src_organism",
-      description: "Organism name. Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
-    },
-    {
-      name: "src_strain",
-      description: "Strain/isolate label. Lorem ipsum dolor sit amet.",
-    },
-    {
-      name: "src_geo_loc_name",
-      description: "Geographic location (as provided by metadata).",
-    },
-    {
-      name: "src_country",
-      description: "Country derived/normalized from geo_loc_name. Lorem ipsum dolor sit amet.",
-    },
-    {
-      name: "src_lat_lon",
-      description: "Latitude/longitude (when available). Lorem ipsum dolor sit amet.",
-    },
-    {
-      name: "src_collection_date",
-      description: "Collection date (when available). Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
-    },
-    {
-      name: "src_isolation_source",
-      description: "Isolation source / sample type. Lorem ipsum dolor sit amet.",
-    },
-    {
-      name: "src_host",
-      description: "Host organism (if applicable). Lorem ipsum dolor sit amet.",
-    },
-    {
-      name: "mcrdb_environment",
-      description: "Environment/source category annotated for the record (e.g. derived from isolation source / host metadata).",
-    },
-    {
-      name: "src_plasmid",
-      description: "Plasmid metadata field. Lorem ipsum dolor sit amet.",
-    },
-    {
-      name: "src_note",
-      description: "Free-form notes. Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
-    },
-    {
-      name: "src_db_xref",
-      description: "Database cross-references. Lorem ipsum dolor sit amet.",
-    },
-    {
-      name: "src_submitter_seqid",
-      description: "Submitter-provided sequence identifier. Lorem ipsum dolor sit amet.",
-    },
-    {
-      name: "src_mol_type",
-      description: "Molecule type. Lorem ipsum dolor sit amet.",
-    },
-    {
-      name: "src_protein_sequence",
-      description: "Protein sequence (display may be truncated in the UI).",
-    },
-    {
-      name: "mcrdb_query_sequence",
-      description: "Query/reference sequence (display may be truncated in the UI).",
-    },
+    { name: "mcrdb_id", description: "Stable internal identifier for a protein record; used as the row key and in the record URL." },
+    { name: "mcrdb_uuid", description: "Internal UUID for the record (provenance / deduplication bookkeeping)." },
+    { name: "src_protein_accession", description: "Protein accession from the source record (join key for MMseqs target hits). Links out to NCBI." },
+    { name: "mcrdb_query_accession", description: "Reference/query accession this record was aligned against to make the closest-homolog call." },
+    { name: "src_nucleotide_accession", description: "Nucleotide accession the protein was derived from." },
+    { name: "src_assembly_accession", description: "NCBI assembly accession (when available); links to the genome view." },
+    { name: "src_product_name", description: "Protein product / annotation string from the source record." },
+    { name: "src_mcr_family", description: "MCR family (e.g. mcr-1) parsed from the NCBI product_name header. Depositor's annotation, not our own analysis." },
+    { name: "src_mcr_subfamily", description: "MCR subfamily (e.g. mcr-1.1) parsed from the NCBI product_name header. Depositor's annotation, not our own analysis." },
+    { name: "mcrdb_closest_family", description: "Closest MCR family determined by our MMseqs alignment against the reference set. MCRDB's own call." },
+    { name: "mcrdb_closest_subfamily", description: "Closest MCR subfamily determined by our MMseqs alignment against the reference set. MCRDB's own call." },
+    { name: "mcrdb_closest_pident", description: "Percent identity to the closest reference sequence." },
+    { name: "mcrdb_closest_qcov", description: "Query coverage against the closest reference sequence." },
+    { name: "mcrdb_pident", description: "Percent identity of this record against its query/reference accession (mcrdb_query_accession)." },
+    { name: "mcrdb_qcov", description: "Query coverage of this record against its query/reference accession." },
+    { name: "mcrdb_other_arg_contig", description: "Number of other antibiotic-resistance genes (AMRFinderPlus) on the same contig as this mcr, from the genome scan. Blank when the record has no linked genome assembly (about 8.5% of records)." },
+    { name: "mcrdb_other_mrg_contig", description: "Number of other metal-resistance genes (MetHMM, E-value at most 1e-5) on the same contig. Blank when the record has no linked assembly." },
+    { name: "mcrdb_other_arg_assembly", description: "As mcrdb_other_arg_contig, counted across the whole assembly rather than a single contig." },
+    { name: "mcrdb_other_mrg_assembly", description: "As mcrdb_other_mrg_contig, counted across the whole assembly rather than a single contig." },
+    { name: "mcr-*_pident", description: "Dynamic MMseqs-derived percent identity for the selected family/subfamily filter (appears only when similarity filtering is on)." },
+    { name: "mcr-*_qcov", description: "Dynamic MMseqs-derived query coverage for the selected family/subfamily filter (appears only when similarity filtering is on)." },
+    { name: "src_organism", description: "Source organism name." },
+    { name: "src_strain", description: "Strain / isolate label." },
+    { name: "src_geo_loc_name", description: "Geographic location as provided by the source metadata." },
+    { name: "src_country", description: "Country, normalized from the geographic location field." },
+    { name: "src_lat_lon", description: "Latitude / longitude, when provided." },
+    { name: "src_collection_date", description: "Sample collection date, when provided." },
+    { name: "src_isolation_source", description: "Isolation source / sample type." },
+    { name: "src_host", description: "Host organism, when applicable." },
+    { name: "mcrdb_host_group", description: "Coarse host category (Human, Mammal, Bird, Fish, Invertebrate, Plant, Environment, …), derived from the normalized host." },
+    { name: "mcrdb_host_common", description: "Normalized species-level host (e.g. pig, chicken), cleaned so spelling/case variants collapse to one entry." },
+    { name: "mcrdb_host_scientific", description: "Normalized scientific (species) name of the host." },
+    { name: "mcrdb_environment", description: "Hand-curated sample category (e.g. Clinical / human, Animals, Food / food chain, Surface water)." },
+    { name: "mcrdb_collection_year", description: "Collection year parsed from the collection date, used by the year-range filter." },
+    { name: "mcrdb_collection_date_iso", description: "Collection date normalized to ISO format, when parseable." },
+    { name: "mcrdb_collection_date_precision", description: "Precision of the parsed collection date (year / month / day)." },
+    { name: "src_plasmid", description: "Plasmid name / metadata, when provided." },
+    { name: "src_note", description: "Free-text notes from the source record." },
+    { name: "src_db_xref", description: "External database cross-references." },
+    { name: "src_submitter_seqid", description: "Submitter-provided sequence identifier." },
+    { name: "src_mol_type", description: "Molecule type (e.g. genomic DNA)." },
+    { name: "mcrdb_source_protein_accessions", description: "All source protein accessions collapsed into this record (IPG deduplication)." },
+    { name: "mcrdb_source_nucleotide_accessions", description: "All source nucleotide accessions collapsed into this record." },
+    { name: "mcrdb_source_dbs", description: "Source databases the record was drawn from (e.g. RefSeq / GenBank)." },
+    { name: "src_protein_sequence", description: "Protein amino-acid sequence (display truncated in the UI)." },
+    { name: "mcrdb_query_sequence", description: "Query / reference sequence used for the alignment (display truncated in the UI)." },
   ]
-
-  // API details intentionally removed to discourage public programmatic usage.
 
   const toc: TocItem[] = [
     { id: "overview", label: "Dataset overview" },
     { id: "filters", label: "Filters & search" },
     { id: "columns", label: "Column reference" },
+    { id: "sequence-search", label: "Sequence search" },
   ]
 
   const [query, setQuery] = React.useState("")
@@ -143,11 +68,9 @@ export default function DocsPage() {
 
   const filteredColumns = React.useMemo(() => {
     if (!normalizedQuery) return columns
-    return columns.filter((c) => {
-      const hay = `${c.name} ${c.description}`.toLowerCase()
-      return hay.includes(normalizedQuery)
-    })
-  }, [columns, normalizedQuery])
+    return columns.filter((c) => `${c.name} ${c.description}`.toLowerCase().includes(normalizedQuery))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [normalizedQuery])
 
   return (
     <main className="w-full mx-auto px-4 py-10 max-w-6xl scroll-smooth">
@@ -156,7 +79,7 @@ export default function DocsPage() {
           <div className="space-y-3">
             <div>
               <h1 className="text-lg font-semibold">Documentation</h1>
-              <p className="text-xs text-muted-foreground">Reference for data & API</p>
+              <p className="text-xs text-muted-foreground">Reference for the dataset fields</p>
             </div>
 
             <nav className="pt-2">
@@ -164,17 +87,13 @@ export default function DocsPage() {
               <ul className="mt-2 space-y-1">
                 {toc.map((t) => (
                   <li key={t.id}>
-                    <a
-                      href={`#${t.id}`}
-                      className="block rounded px-2 py-1 text-sm hover:bg-accent transition"
-                    >
+                    <a href={`#${t.id}`} className="block rounded px-2 py-1 text-sm hover:bg-accent transition">
                       {t.label}
                     </a>
                   </li>
                 ))}
               </ul>
             </nav>
-
           </div>
         </aside>
 
@@ -182,81 +101,122 @@ export default function DocsPage() {
           <header className="rounded-lg border border-primary/20 bg-card p-5">
             <h2 className="text-2xl font-semibold tracking-tight">Docs</h2>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-              Lorem ipsum dolor sit amet, consectetur adipiscing elit. This page describes the database fields used by the
-              protein table and related filters.
+              Reference for the MCRDB protein table: dataset composition, filtering and search, and field definitions.
             </p>
           </header>
 
           <section id="overview" className="rounded-lg border border-primary/20 bg-card p-5">
             <h2 className="text-base font-medium">Dataset overview</h2>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-              Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore
-              magna aliqua. Ut enim ad minim veniam.
+              MCRDB collects curated <span className="font-medium text-foreground">mcr</span> (mobile colistin
+              resistance) protein records from NCBI together with their source metadata and genomic context. Each
+              protein carries two parallel classifications: the depositor's own annotation parsed from the record
+              header (<span className="font-mono">src_mcr_*</span>) and MCRDB's closest-homolog call from an MMseqs2
+              alignment against a reference set (<span className="font-mono">mcrdb_closest_*</span>). The genomes view
+              adds, per contig, the neighbouring gene hits (mcr, AMR and metal-resistance) and mobility predictions
+              (geNomad, MOBsuite, MGE and transposon calls).
             </p>
           </section>
-
-          {/* API documentation removed to discourage automated scraping and heavy public usage. */}
 
           <section id="filters" className="rounded-lg border border-primary/20 bg-card p-5">
             <h2 className="text-base font-medium">Filters &amp; search</h2>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-              The proteins table can be narrowed with the filter panel and the search box. All
-              active filters combine with logical AND, and sorting and pagination apply across the
-              whole filtered result set (not just the current page).
+              The protein table may be restricted using the filter panel, the search, or both. Multiple criteria are
+              combined conjunctively (logical AND).
             </p>
-            <ul className="mt-3 space-y-2 text-sm text-muted-foreground leading-relaxed list-disc pl-5">
+
+            <h3 className="mt-4 text-sm font-medium text-foreground">Filter panel</h3>
+            <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground leading-relaxed list-disc pl-5">
               <li>
-                <span className="font-medium text-foreground">Family / Subfamily</span> - restrict to one or
-                more mcr families (e.g. <span className="font-mono">mcr-1</span>) or subfamilies
-                (<span className="font-mono">mcr-1.1</span>). With <span className="font-medium text-foreground">Show
-                only annotated</span> on, this matches the depositor's annotation parsed from the source header
-                (<span className="font-mono">src_mcr_*</span>);
-                with it off, records are also matched on their closest homolog
-                (<span className="font-mono">mcrdb_closest_*</span>) and you can additionally require a minimum
-                identity / query-coverage to the closest reference (the similarity sliders).
+                <span className="font-medium text-foreground">Family / Subfamily.</span> Restricts records to one or
+                more selected mcr families (e.g. <span className="font-mono">mcr-1</span>) or subfamilies
+                (e.g. <span className="font-mono">mcr-1.1</span>).
               </li>
               <li>
-                <span className="font-medium text-foreground">Host group</span> - coarse biological category
-                (Human, Mammal, Bird, Fish, Invertebrate, Plant, Environment, …) derived from the normalized host.
+                <span className="font-medium text-foreground">Host group / Host.</span> Restricts by host.
+                <em> Host group</em> is a coarse category (Human, Mammal, Bird, Fish, Invertebrate, Plant, Environment);
+                <em> Host</em> is the normalized species-level host.
               </li>
               <li>
-                <span className="font-medium text-foreground">Host</span> - the normalized species-level host
-                (e.g. <span className="font-mono">pig</span>, <span className="font-mono">chicken</span>), cleaned
-                from the raw NCBI value so spelling/case variants collapse to one entry.
+                <span className="font-medium text-foreground">Environment.</span> Restricts by curated sample category
+                (e.g. Clinical / human, Animals, Food / food chain, Surface water).
               </li>
               <li>
-                <span className="font-medium text-foreground">Environment</span> - the hand-curated sample
-                category (Clinical / human, Animals, Food / food chain, Wastewater, …).
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Collection year</span> - keep records whose parsed
-                collection year falls within the given range.
-              </li>
-              <li>
-                <span className="font-medium text-foreground">Search</span> - full-text search over organism,
-                strain, host, product name, country and subfamily. Terms are matched as prefixes and combined with
-                AND (e.g. <span className="font-mono">coli Peru</span> finds <em>E. coli</em> records from Peru).
-                Results populate the table; clear the box to return to the full listing.
+                <span className="font-medium text-foreground">Collection year.</span> Restricts to records whose
+                collection year falls within the specified range.
               </li>
             </ul>
+            <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+              <span className="font-medium text-foreground">Show only annotated</span>, enabled by default, filters on
+              the mcr family and subfamily exactly as recorded in the source NCBI entry
+              (<span className="font-mono">src_mcr_*</span>). When disabled, records are additionally matched to their
+              closest known mcr reference by sequence similarity (<span className="font-mono">mcrdb_closest_*</span>),
+              with optional minimum percent identity and query coverage applied through the similarity sliders.
+            </p>
+
+            <h3 className="mt-4 text-sm font-medium text-foreground">Search</h3>
+            <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+              The search, opened with the <span className="font-medium text-foreground">Search</span> control above the
+              table, accepts either a typed query or a structured builder. Typed terms are matched against all indexed
+              text fields and combined conjunctively. A term may be restricted to a single field with
+              <span className="font-mono"> field:value</span> or <span className="font-mono">[Field] value</span>.
+              Supported fields are <span className="font-mono">organism, strain, host, host_group, environment, country,
+              family, subfamily, product, accession</span> and <span className="font-mono">year</span>. Terms may be
+              joined with <span className="font-mono">AND</span>, <span className="font-mono">OR</span> and
+              <span className="font-mono"> NOT</span>.
+            </p>
+            <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground leading-relaxed list-disc pl-5">
+              <li><span className="font-mono">coli Peru</span> returns records matching both terms across any field.</li>
+              <li><span className="font-mono">organism:klebsiella host:chicken</span> returns Klebsiella records whose host is chicken.</li>
+              <li><span className="font-mono">[Country] China AND [MCR family] mcr-1</span> returns mcr-1 records from China.</li>
+              <li><span className="font-mono">host:pig AND NOT country:China</span> returns records whose host is pig, excluding those from China.</li>
+            </ul>
+            <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+              The <span className="font-medium text-foreground">Advanced</span> builder within the search expresses the
+              same query without syntax: each row specifies a field, an operator (<span className="font-mono">contains</span>
+              or <span className="font-mono">is</span> for text fields; <span className="font-mono">between</span> or
+              <span className="font-mono"> is</span> for collection year), an optional <span className="font-mono">NOT</span>,
+              and a value; rows are combined with <span className="font-mono">AND</span> or <span className="font-mono">OR</span>.
+            </p>
           </section>
 
           <section id="columns" className="rounded-lg border border-primary/20 bg-card p-5">
             <div className="flex flex-col gap-1">
               <h2 className="text-base font-medium">Column reference</h2>
-              <p className="text-sm text-muted-foreground">Search is applied to this section.</p>
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Filter columns…"
+                className="mt-2 h-8 w-full max-w-xs rounded border bg-background px-2 text-sm"
+              />
             </div>
 
             <div className="mt-4 divide-y">
               {filteredColumns.map((c) => (
                 <div key={c.name} className="py-3">
-                  <div className="flex items-center justify-between gap-4">
-                    <code className="text-sm font-mono">{c.name}</code>
-                  </div>
+                  <code className="text-sm font-mono">{c.name}</code>
                   <p className="mt-1 text-sm text-muted-foreground leading-relaxed">{c.description}</p>
                 </div>
               ))}
+              {filteredColumns.length === 0 && (
+                <p className="py-3 text-sm text-muted-foreground">No columns match “{query}”.</p>
+              )}
             </div>
+          </section>
+
+          <section id="sequence-search" className="rounded-lg border border-primary/20 bg-card p-5">
+            <h2 className="text-base font-medium">Sequence search</h2>
+            <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+              The <span className="font-medium text-foreground">Sequence search</span> page aligns a pasted protein
+              sequence against the curated mcr proteins with MMseqs2. A single query is accepted at a time, as raw
+              amino acids or in FASTA format; a leading FASTA header is ignored. The query must be between 10 and 5000
+              residues.
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+              Results list the closest records with percent identity, query and target coverage, E-value and bit score,
+              ordered by bit score. Each hit links to its record. The search is intended for interactive, one-at-a-time
+              use rather than programmatic screening.
+            </p>
           </section>
         </section>
       </div>

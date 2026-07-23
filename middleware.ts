@@ -1,51 +1,71 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 
-// Protect /api/* endpoints by requiring an API key provided via header x-api-key or cookie mcrdb_api_key.
-// Keys are read from process.env.API_KEYS (comma-separated) or process.env.API_KEY
-// By default the middleware enforces the check in production only. To enforce locally, set API_KEY_REQUIRED=1 in .env.local
+// Guard /api/* so the endpoints serve the application's own pages, not external
+// programmatic traffic. Every page issues its requests from a browser on the
+// same origin, so a request is accepted when it carries same-origin fetch
+// metadata (Sec-Fetch-Site) or a matching Origin / Referer host, and rejected
+// otherwise. This keeps the compute-heavy and bulk endpoints (query, export,
+// sequence search, co-occurrence, map) from being scraped or hammered from
+// outside, in line with the "download button only" policy, while adding no
+// friction for real users.
+//
+// This is a proportionate barrier, not a hard security boundary: fetch metadata
+// can be forged by a determined client. It stops casual scraping and cross-site
+// embedding without requiring any per-user credential. An optional shared key
+// (API_KEYS) still lets trusted maintainer scripts through.
 
-// API key enforcement:
-//   API_KEY_REQUIRED=0 -> always off (e.g. a public read-only deployment)
-//   API_KEY_REQUIRED=1 -> always on
-//   unset              -> on in production only
-const required =
-  process.env.API_KEY_REQUIRED === '0'
-    ? false
-    : process.env.API_KEY_REQUIRED === '1' || process.env.NODE_ENV === 'production'
-let raw = process.env.API_KEYS || process.env.API_KEY || ''
-let KEYS = raw.split(',').map(s => s.trim()).filter(Boolean)
+// API_GUARD=0 disables the guard entirely (local debugging only).
+const GUARD_OFF = process.env.API_GUARD === '0'
 
-export function middleware(req: any) {
+const KEYS = (process.env.API_KEYS || process.env.API_KEY || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean)
+
+function hostOf(value: string | null): string | null {
+  if (!value) return null
+  try {
+    return new URL(value).host
+  } catch {
+    return null
+  }
+}
+
+export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl
 
-  // Only protect API routes
+  // Only /api/* is guarded; pages, static assets and _next are untouched.
   if (!pathname.startsWith('/api/')) return NextResponse.next()
+  if (GUARD_OFF) return NextResponse.next()
 
-  // Allow admin endpoints under /api/admin/ (used to set cookie locally)
-  if (pathname.startsWith('/api/admin/')) return NextResponse.next()
+  // Clinker comparison figures are static, self-contained HTML meant to be opened
+  // and shared directly (new tab / pasted URL), so they are exempt from the
+  // same-origin guard.
+  if (pathname.startsWith('/api/clinker/')) return NextResponse.next()
 
-  // If not required (development), allow
-  if (!required) return NextResponse.next()
-
-  const headerKey = req.headers.get('x-api-key') || ''
-  let cookieKey = ''
-  try {
-    const c = req.cookies.get('mcrdb_api_key')
-    cookieKey = c ? (typeof c === 'string' ? c : c.value) : ''
-  } catch (err) {
-    cookieKey = ''
-  }
-  const key = headerKey || cookieKey
-
-  if (KEYS.length === 0) {
-    // No keys configured -> deny (fail-safe)
-    return new NextResponse(JSON.stringify({ error: 'API keys not configured' }), { status: 401, headers: { 'content-type': 'application/json' } })
-  }
-
+  // Trusted-key bypass for the maintainer's own scripts.
+  const key = req.headers.get('x-api-key') || ''
   if (key && KEYS.includes(key)) return NextResponse.next()
 
-  return new NextResponse(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { 'content-type': 'application/json' } })
+  // Same-origin fetch metadata: sent by all current browsers on in-page fetches
+  // and on same-origin link navigations (e.g. the download / export links).
+  const site = req.headers.get('sec-fetch-site')
+  if (site === 'same-origin' || site === 'same-site') return NextResponse.next()
+
+  // Fallback for clients that omit Sec-Fetch-Site: accept when the Origin or
+  // Referer host matches the request host.
+  const self = req.headers.get('host')
+  const originHost = hostOf(req.headers.get('origin'))
+  const refererHost = hostOf(req.headers.get('referer'))
+  if (self && (originHost === self || refererHost === self)) return NextResponse.next()
+
+  // A cross-site / bare programmatic request (curl, bot, embedded from another
+  // site) reaches here and is refused.
+  return new NextResponse(
+    JSON.stringify({ error: 'This endpoint is only available from within the MCRDB application.' }),
+    { status: 403, headers: { 'content-type': 'application/json' } },
+  )
 }
 
 export const config = {

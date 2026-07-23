@@ -9,13 +9,16 @@ services:
       NODE_ENV: production
       # Databases live on a read-only volume, never inside the image.
       MCRDB_DATA_DIR: /data
-      # API key enforcement (see middleware.ts):
-      #   0 = public read-only API (default here, matches the browser frontend)
-      #   1 = require a key; then also set API_KEYS below
-      API_KEY_REQUIRED: "0"
-      # API_KEYS: "key1,key2"
+      # /api/* is guarded to same-origin requests only (see middleware.ts): the
+      # browser frontend works with no configuration, external scraping is blocked.
+      #   API_GUARD: "0"          -> disable the guard (local debugging only)
+      #   API_KEYS: "key1,key2"   -> optional bypass for trusted maintainer scripts
     volumes:
       # Host directory holding proteins.sqlite / genomes.sqlite / mmseqs_index.sqlite.
       # Override with MCRDB_HOST_DATA_DIR; defaults to /srv/mcrdb/data on the server.
       - ${MCRDB_HOST_DATA_DIR:-/srv/mcrdb/data}:/data:ro
     restart: unless-stopped
+    # Resource ceilings so the service can never starve the host VM (e.g. a burst
+    # of large CSV exports / bundle downloads). Leaves headroom on a 16-core/22 GB box.
+    mem_limit: 12g
+    cpus: "12"

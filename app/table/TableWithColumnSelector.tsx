@@ -22,6 +22,12 @@ const BASE_COLUMN_ORDER = [
   "mcrdb_collection_year",
   "mcrdb_collection_date_iso",
   "mcrdb_query_accession",
+  // --- MCRDB: genomic context (other resistance genes co-located with the mcr,
+  //     counted from the genome scan: ARG = antibiotic, MRG = metal) ---
+  "mcrdb_other_arg_contig",
+  "mcrdb_other_mrg_contig",
+  "mcrdb_other_arg_assembly",
+  "mcrdb_other_mrg_assembly",
   // --- source (raw NCBI) ---
   "src_protein_accession",
   "src_nucleotide_accession",
@@ -65,6 +71,10 @@ const DEFAULT_COLUMNS = [
   "mcrdb_collection_year",
   "src_protein_accession",
   "src_assembly_accession",
+  "mcrdb_other_arg_contig",
+  "mcrdb_other_mrg_contig",
+  "mcrdb_other_arg_assembly",
+  "mcrdb_other_mrg_assembly",
 ]
 
 function orderColumns(cols: string[]) {
