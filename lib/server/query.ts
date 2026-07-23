@@ -131,25 +131,28 @@ export function compileQuery(conditions: Condition[] | undefined | null): { sql:
 }
 
 // Parse a "smart" search line into conditions.
-//   [Field] value | field:value -> scoped term; bare words -> 'any'; AND/OR -> connector
+//   [Field] value | field:value -> scoped term; bare words -> 'any';
+//   AND/OR -> connector; NOT before a term negates it (also AND NOT / OR NOT).
 export function parseSmartQuery(input: string): Condition[] {
   const s = (input || '').trim()
   if (!s) return []
   const conds: Condition[] = []
   let nextConn: Connector = 'AND'
-  const re = /\[([A-Za-z_]+)\]\s*([^[]+?)(?=(\[[A-Za-z_]+\])|\bAND\b|\bOR\b|$)|([A-Za-z_]+):("[^"]+"|\S+)|\bAND\b|\bOR\b|([^[\sAO][^[]*?)(?=(\[[A-Za-z_]+\])|\bAND\b|\bOR\b|$)/g
+  let nextNeg = false
+  const re = /\[([A-Za-z_]+)\]\s*([^[]+?)(?=(\[[A-Za-z_]+\])|\bAND\b|\bOR\b|\bNOT\b|$)|([A-Za-z_]+):("[^"]+"|\S+)|\bAND\b|\bOR\b|\bNOT\b|([^[\sAO][^[]*?)(?=(\[[A-Za-z_]+\])|\bAND\b|\bOR\b|\bNOT\b|$)/g
   let m: RegExpExecArray | null
   while ((m = re.exec(s)) !== null) {
     if (m[0] === 'AND') { nextConn = 'AND'; continue }
     if (m[0] === 'OR') { nextConn = 'OR'; continue }
+    if (m[0] === 'NOT') { nextNeg = true; continue }
     let field = 'any'
     let value = ''
     if (m[1]) { field = m[1].toLowerCase(); value = (m[2] || '').trim() }
     else if (m[4]) { field = m[4].toLowerCase(); value = (m[5] || '').replace(/^"|"$/g, '').trim() }
     else if (m[6]) { field = 'any'; value = m[6].trim() }
     if (!value) continue
-    conds.push({ field, value, connector: conds.length ? nextConn : undefined })
-    nextConn = 'AND'
+    conds.push({ field, value, connector: conds.length ? nextConn : undefined, negate: nextNeg || undefined })
+    nextConn = 'AND'; nextNeg = false
   }
   return conds
 }

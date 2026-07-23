@@ -36,15 +36,6 @@ export default function ContactPage() {
           </div>
         </div>
 
-        <div className="rounded-lg border border-primary/20 bg-card p-5">
-          <h2 className="text-base font-medium">What to include in a message</h2>
-          <ul className="mt-3 list-disc pl-5 text-sm text-muted-foreground space-y-1">
-            <li>The page/feature you were using (e.g. table filters, downloads, map).</li>
-            <li>The filter settings or query parameters (family/subfamily, thresholds).</li>
-            <li>Expected vs. actual behavior (screenshots help).</li>
-            <li>If applicable: browser + OS version.</li>
-          </ul>
-        </div>
       </section>
     </main>
   )

@@ -175,11 +175,16 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
     return () => { mounted = false }
   }, [selectedFamilies, selectedSubfamilies])
 
-  // if annotated-only is enabled, force similarity off (also catches the user
-  // trying to turn similarity on while annotated-only is already active)
-  useEffect(() => {
-    if (annotatedOnly && similarityEnabled) setSimilarityEnabled(false)
-  }, [annotatedOnly, similarityEnabled])
+  // Enabling similarity implies you're no longer restricting to the depositor's
+  // annotation, so it auto-unchecks "show only annotated". The reverse is NOT
+  // coupled: toggling annotated never re-checks similarity.
+  function enableSimilarity() {
+    setSimilarityEnabled((v) => {
+      const next = !v
+      if (next) setAnnotatedOnly(false)
+      return next
+    })
+  }
 
   function toggle(arr: string[], set: (s: string[]) => void, val: string, on: boolean) {
     set(on ? Array.from(new Set([...arr, val])) : arr.filter(x => x !== val))
@@ -252,17 +257,12 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
 
   return (
     <div className="w-full bg-card rounded border border-primary/20 p-3">
-      <div className="flex gap-6">
-        <div className="flex flex-col w-56">
-          <div className="flex items-center gap-2 mb-2">
-            <Checkbox checked={annotatedOnly} onCheckedChange={(v: any) => setAnnotatedOnly(Boolean(v))} />
-            <div className="text-sm text-muted-foreground">Show only annotated</div>
-          </div>
-
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col w-full">
           <label className="text-sm text-muted-foreground mb-1">Family</label>
           <Popover>
             <PopoverTrigger>
-              <div className="border-input rounded-md border px-3 py-2 text-sm w-56 flex items-center justify-between">
+              <div className="border-input rounded-md border px-3 py-2 text-sm w-full flex items-center justify-between">
                 <div className="truncate">{selectedFamilies.length ? selectedFamilies.join(', ') : 'any'}</div>
                 <div className="text-muted-foreground">▾</div>
               </div>
@@ -283,7 +283,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
           ) : (
             <Popover>
               <PopoverTrigger>
-                <div className="border-input rounded-md border px-3 py-2 text-sm w-56 flex items-center justify-between">
+                <div className="border-input rounded-md border px-3 py-2 text-sm w-full flex items-center justify-between">
                   <div className="truncate">{selectedSubfamilies.length ? selectedSubfamilies.join(', ') : 'any'}</div>
                   <div className="text-muted-foreground">▾</div>
                 </div>
@@ -298,13 +298,22 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
               </PopoverContent>
             </Popover>
           )}
+
+          <button
+            type="button"
+            onClick={() => setAnnotatedOnly((v) => !v)}
+            className="mt-3 flex items-center gap-2 text-left"
+          >
+            <Checkbox checked={annotatedOnly} tabIndex={-1} className="pointer-events-none" />
+            <span className="text-sm text-muted-foreground">Show only annotated</span>
+          </button>
         </div>
 
-        <div className="flex flex-col w-56">
+        <div className="flex flex-col w-full">
           <label className="text-sm text-muted-foreground mb-1">Host group</label>
           <Popover>
             <PopoverTrigger>
-              <div className="border-input rounded-md border px-3 py-2 text-sm w-56 flex items-center justify-between">
+              <div className="border-input rounded-md border px-3 py-2 text-sm w-full flex items-center justify-between">
                 <div className="truncate">{selectedHostGroups.length ? selectedHostGroups.join(', ') : 'any'}</div>
                 <div className="text-muted-foreground">▾</div>
               </div>
@@ -322,7 +331,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
           <label className="text-sm text-muted-foreground mt-3 mb-1">Environment</label>
           <Popover>
             <PopoverTrigger>
-              <div className="border-input rounded-md border px-3 py-2 text-sm w-56 flex items-center justify-between">
+              <div className="border-input rounded-md border px-3 py-2 text-sm w-full flex items-center justify-between">
                 <div className="truncate">{selectedEnvironments.length ? selectedEnvironments.join(', ') : 'any'}</div>
                 <div className="text-muted-foreground">▾</div>
               </div>
@@ -338,12 +347,16 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
           </Popover>
         </div>
 
-        <div className="flex flex-col w-56">
-          <div className="flex items-center gap-2">
-            <Checkbox checked={similarityEnabled} onCheckedChange={(v: any) => setSimilarityEnabled(Boolean(v))} />
-            <label className="text-sm text-muted-foreground">Enable similarity filters on closest ref (pident / qcov)</label>
-          </div>
-          <div className={`${(similarityEnabled && !annotatedOnly) ? '' : 'opacity-60 pointer-events-none'} mt-2`}>
+        <div className="flex flex-col w-full">
+          <button
+            type="button"
+            onClick={enableSimilarity}
+            className="flex items-center gap-2 text-left"
+          >
+            <Checkbox checked={similarityEnabled} tabIndex={-1} className="pointer-events-none" />
+            <span className="text-sm text-foreground">Enable similarity filters on closest ref (pident / qcov)</span>
+          </button>
+          <div className={`${similarityEnabled ? '' : 'opacity-60 pointer-events-none'} mt-2`}>
             <label className="text-sm text-muted-foreground mb-1">Pident min</label>
             <Slider min={0} max={100} step={0.1} value={pidentMin} onValueChange={(v: any) => setPidentMin(Array.isArray(v) ? v[0] : v)} />
             <label className="text-sm text-muted-foreground mb-1 mt-3">Qcov min</label>
@@ -351,13 +364,11 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
           </div>
         </div>
 
-        <div className="ml-auto flex flex-col justify-start gap-2">
-          <Button onClick={apply}>Apply</Button>
-          <Button variant="outline" className="dark:bg-slate-700 dark:text-slate-200" onClick={clear}>Clear</Button>
+        <div className="flex gap-2 pt-1">
+          <Button className="flex-1" onClick={apply}>Apply</Button>
+          <Button variant="outline" className="flex-1 dark:bg-slate-700 dark:text-slate-200" onClick={clear}>Clear</Button>
         </div>
       </div>
-
-      <div className="w-full text-xs text-muted-foreground mt-3">Selected: {selectedFamilies.length ? selectedFamilies.join(', ') : 'any'} / {selectedSubfamilies.length ? selectedSubfamilies.join(', ') : 'any'}</div>
     </div>
   )
 }

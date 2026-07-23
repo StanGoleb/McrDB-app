@@ -17,6 +17,9 @@ export default function Navbar() {
                     <Link href="/genomes">Genomes</Link>
                 </li>
                 <li>
+                    <Link href="/blast">Sequence search</Link>
+                </li>
+                <li>
                     <Link href="/table/collections">Collections</Link>
                 </li>
                 <li>

@@ -60,6 +60,30 @@ export async function GET(request: Request) {
       params.push(...subfamilies)
     }
 
+    // Richer per-country breakdown for tooltips: split each country's count by
+    // subfamily when a family/subfamily filter is active, else by family.
+    if (url.searchParams.get('breakdown')) {
+      const col = (families.length || subfamilies.length) ? 'src_mcr_subfamily' : 'src_mcr_family'
+      const brows = db.prepare(
+        `SELECT src_country AS country,
+                COALESCE(NULLIF(TRIM(${col}), ''), 'missing') AS part,
+                COUNT(*) AS n
+         FROM proteins
+         WHERE ${where.join(' AND ')}
+         GROUP BY src_country, part`
+      ).all(...params) as Array<{ country: string; part: string; n: number }>
+
+      const countries: Record<string, { total: number; parts: Record<string, number> }> = {}
+      for (const r of brows) {
+        const c = String(r.country)
+        if (!countries[c]) countries[c] = { total: 0, parts: {} }
+        const n = Number(r.n) || 0
+        countries[c].total += n
+        countries[c].parts[String(r.part)] = (countries[c].parts[String(r.part)] || 0) + n
+      }
+      return NextResponse.json({ breakdownBy: col === 'src_mcr_subfamily' ? 'subfamily' : 'family', countries })
+    }
+
     const rows = db.prepare(
       `SELECT src_country AS country, COUNT(*) AS count
        FROM proteins

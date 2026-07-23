@@ -1,0 +1,63 @@
+import { NextResponse } from 'next/server'
+import { getDb } from '@/lib/server/db'
+
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
+// One neighbourhood similarity group: its distinct context variants (each with
+// how many contigs carry it) and their gene layouts, plus an ordered list of
+// orthologue columns so the UI can draw a readable "which gene is where" grid
+// alongside a to-scale drawing.
+
+type Row = {
+  contig: string; assembly: string; variant_size: number; variant_idx: number
+  rel_start: number; rel_end: number; strand: number
+  cluster: string; product: string; is_mcr: number
+}
+
+export async function GET(_request: Request, context: any) {
+  try {
+    const params = await context?.params
+    const id = Number(params?.id)
+    if (!Number.isInteger(id) || id < 0) return NextResponse.json({ error: 'invalid group id' }, { status: 400 })
+    const db = getDb('genomes')
+    const rows = db
+      .prepare('SELECT contig, assembly, variant_size, variant_idx, rel_start, rel_end, strand, cluster, product, is_mcr FROM group_variant_genes WHERE group_id = ? ORDER BY variant_size DESC, contig, rel_start')
+      .all(id) as Row[]
+    if (rows.length === 0) return NextResponse.json({ error: 'group not found' }, { status: 404 })
+
+    const byContig = new Map<string, { contig: string; assembly: string; size: number; variantIdx: number; genes: Array<Omit<Row, 'contig' | 'assembly' | 'variant_size' | 'variant_idx'>> }>()
+    for (const r of rows) {
+      let v = byContig.get(r.contig)
+      if (!v) { v = { contig: r.contig, assembly: r.assembly, size: r.variant_size, variantIdx: r.variant_idx, genes: [] }; byContig.set(r.contig, v) }
+      v.genes.push({ rel_start: r.rel_start, rel_end: r.rel_end, strand: r.strand, cluster: r.cluster, product: r.product, is_mcr: r.is_mcr })
+    }
+    const variants = Array.from(byContig.values()).sort((a, b) => b.size - a.size)
+
+    // Orthologue columns ordered by median position relative to the mcr.
+    const pos = new Map<string, number[]>()
+    const prod = new Map<string, Map<string, number>>()
+    for (const r of rows) {
+      const key = r.is_mcr ? 'MCR' : r.cluster
+      if (!key) continue
+      const mid = (r.rel_start + r.rel_end) / 2
+      const arr = pos.get(key); if (arr) arr.push(mid); else pos.set(key, [mid])
+      let pm = prod.get(key); if (!pm) { pm = new Map(); prod.set(key, pm) }
+      pm.set(r.product, (pm.get(r.product) ?? 0) + 1)
+    }
+    const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)] }
+    const columns = Array.from(pos.entries())
+      .map(([cluster, arr]) => {
+        const pm = prod.get(cluster)!
+        const label = Array.from(pm.entries()).sort((a, b) => b[1] - a[1])[0][0]
+        return { cluster, label, median: median(arr), isMcr: cluster === 'MCR', present: new Set(arr).size }
+      })
+      .sort((a, b) => a.median - b.median)
+      .map(({ cluster, label, median, isMcr }) => ({ cluster, label, median, isMcr }))
+
+    const totalContigs = variants.reduce((s, v) => s + v.size, 0)
+    return NextResponse.json({ groupId: id, variants, columns, totalContigs })
+  } catch (err: any) {
+    return NextResponse.json({ error: String(err?.message || err) }, { status: 500 })
+  }
+}

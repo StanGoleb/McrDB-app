@@ -3,10 +3,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import MapWrapper from '@/app/components/MapWrapper'
-import TableBreadcrumb from '@/app/components/TableBreadcrumb'
 import { TableWithColumnSelector } from './TableWithColumnSelector'
 import FiltersPanel from './FiltersPanel'
 import SearchBuilder from './SearchBuilder'
+import FamilyUpset from './FamilyUpset'
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion'
 import {
   DropdownMenu,
@@ -17,6 +17,7 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
+import { readCollections, writeCollections } from '@/lib/collections'
 
 type MmseqsHitRow = { target: string; [k: string]: any }
 
@@ -34,6 +35,8 @@ export default function TablePage() {
   const initialFamilies: string[] = []
   const initialSubfamilies: string[] = []
   const [mapOpen, setMapOpen] = useState(false)
+  const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(true)
   const [data, setData] = useState<any[]>([])
   const [total, setTotal] = useState(0)
   const [pageIndex, setPageIndex] = useState(0)
@@ -46,8 +49,15 @@ export default function TablePage() {
   const [selectedTargets, setSelectedTargets] = useState<string[]>([])
   const [collectionsList, setCollectionsList] = useState<CollectionEntry[]>([])
   const [newCollectionName, setNewCollectionName] = useState<string>('')
+  const [activeCollectionId, setActiveCollectionId] = useState<string | null>(null)
+  // Immutable full id set of the open collection; filters narrow a copy of this.
+  const [collectionBaseIds, setCollectionBaseIds] = useState<string[]>([])
   const [toast, setToast] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Monotonic request id: only the newest fetch is allowed to write state, so a
+  // slower in-flight request (e.g. right after changing rows-per-page) can never
+  // overwrite the current page with stale data.
+  const reqSeqRef = useRef(0)
 
   function showToast(type: 'success' | 'error' | 'info', message: string) {
     setToast({ type, message })
@@ -57,6 +67,27 @@ export default function TablePage() {
 
   // Clear any pending toast timer on unmount.
   useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current) }, [])
+
+  // Remember the chosen column set across reloads. An empty array is the
+  // "default view" sentinel and is intentionally not persisted.
+  const columnsLoaded = useRef(false)
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('mcrdb_columns')
+      if (raw) {
+        const arr = JSON.parse(raw)
+        if (Array.isArray(arr) && arr.length > 0 && arr.every((x: any) => typeof x === 'string')) {
+          setSelectedColumns(arr)
+        }
+      }
+    } catch (e) {}
+    columnsLoaded.current = true
+  }, [])
+  useEffect(() => {
+    if (!columnsLoaded.current) return
+    if (!selectedColumns || selectedColumns.length === 0) return
+    try { localStorage.setItem('mcrdb_columns', JSON.stringify(selectedColumns)) } catch (e) {}
+  }, [selectedColumns])
 
   function arraysEqual(a: string[] | null | undefined, b: string[] | null | undefined) {
     if (a === b) return true
@@ -107,22 +138,21 @@ export default function TablePage() {
         const yearMin = persisted?.yearMin ?? prev.yearMin ?? null
         const yearMax = persisted?.yearMax ?? prev.yearMax ?? null
         const base = { ...prev, families: fams, subfamilies: subs, hosts, hostGroups, environments, yearMin, yearMax, pidentMin: pident, qcovMin: qcov, annotatedOnly: annotated, similarityEnabled: similarity }
-        // If a collection id is present, try to apply stored filters and any saved ids
+        // If a collection id is present, show exactly its saved ids. A collection
+        // is an explicit set of records, so clear any lineage/host filter that
+        // would otherwise route the fetch through the family/subfamily path and
+        // hide part of the set (the "only some elements show up" bug).
         try {
           if (col) {
-            const c = document.cookie.split('; ').find((s) => s.startsWith('mcr_collections='))
-            const arr = c ? JSON.parse(decodeURIComponent(c.split('=')[1] || '')) : []
-            const list = Array.isArray(arr) ? arr : []
+            const list = readCollections()
             const match = list.find((x: any) => x.id === col)
-            if (match) {
-              if (match.filters) {
-                base.families = match.filters.families ?? base.families
-                base.subfamilies = match.filters.subfamilies ?? base.subfamilies
-                base.hosts = match.filters.hosts ?? base.hosts
-              }
-              if (match.ids && Array.isArray(match.ids) && match.ids.length > 0) {
-                if (!arraysEqual(targetsSnapshot, match.ids)) setTargetsSnapshot(match.ids)
-              }
+            if (match && Array.isArray(match.ids) && match.ids.length > 0) {
+              base.families = []
+              base.subfamilies = []
+              base.hosts = []
+              setActiveCollectionId(col)
+              setCollectionBaseIds(match.ids)
+              if (!arraysEqual(targetsSnapshot, match.ids)) setTargetsSnapshot(match.ids)
             }
           }
         } catch (e) {}
@@ -132,27 +162,15 @@ export default function TablePage() {
   }, [])
 
   useEffect(() => {
-    try {
-      const c = document.cookie.split('; ').find((s) => s.startsWith('mcr_collections='))
-      const arr = c ? JSON.parse(decodeURIComponent(c.split('=')[1] || '')) : []
-      setCollectionsList(Array.isArray(arr) ? arr : [])
-    } catch (e) {
-      setCollectionsList([])
-    }
+    setCollectionsList(readCollections())
   }, [])
 
   function refreshCollections() {
-    try {
-      const c = document.cookie.split('; ').find((s) => s.startsWith('mcr_collections='))
-      const arr = c ? JSON.parse(decodeURIComponent(c.split('=')[1] || '')) : []
-      setCollectionsList(Array.isArray(arr) ? arr : [])
-    } catch (e) {
-      setCollectionsList([])
-    }
+    setCollectionsList(readCollections())
   }
 
   function persistCollections(arr: CollectionEntry[]) {
-    document.cookie = `mcr_collections=${encodeURIComponent(JSON.stringify(arr))}; path=/; max-age=${60 * 60 * 24 * 30}`
+    writeCollections(arr)
     setCollectionsList(arr)
   }
 
@@ -172,7 +190,7 @@ export default function TablePage() {
       if (includeFilters) entry.filters = filters
       entry.count = targetsToAdd.length
 
-      const existing = (() => { try { const c = document.cookie.split('; ').find((s) => s.startsWith('mcr_collections=')); const arr = c ? JSON.parse(decodeURIComponent(c.split('=')[1] || '')) : []; return Array.isArray(arr) ? arr : [] } catch (e) { return [] } })()
+      const existing = readCollections()
       existing.unshift(entry)
       persistCollections(existing)
       setNewCollectionName('')
@@ -187,7 +205,7 @@ export default function TablePage() {
   // Append targets to an existing collection (dedupe)
   async function appendToCollectionById(id: string, targetsToAdd: string[]) {
     try {
-      const all = (() => { try { const c = document.cookie.split('; ').find((s) => s.startsWith('mcr_collections=')); const arr = c ? JSON.parse(decodeURIComponent(c.split('=')[1] || '')) : []; return Array.isArray(arr) ? arr : [] } catch (e) { return [] } })()
+      const all = readCollections()
       const idx = all.findIndex((c) => c.id === id)
       if (idx === -1) { showToast('error', 'Selected collection not found'); return }
       const entry = all[idx]
@@ -212,6 +230,24 @@ export default function TablePage() {
       console.error('append failed', e)
       showToast('error', 'Failed to add to collection')
     }
+  }
+
+  // Remove the currently-selected rows from the collection being viewed.
+  function removeSelectedFromCollection() {
+    if (!activeCollectionId) return
+    const sel = selectedTargets ?? []
+    if (sel.length === 0) { showToast('info', 'Select rows to remove'); return }
+    const all = readCollections()
+    const idx = all.findIndex((c) => c.id === activeCollectionId)
+    if (idx === -1) { showToast('error', 'Collection not found'); return }
+    const removeSet = new Set(sel)
+    const kept = (all[idx].ids ?? []).filter((id) => !removeSet.has(id))
+    all[idx] = { ...all[idx], ids: kept, count: kept.length }
+    persistCollections(all)
+    setCollectionBaseIds(kept)
+    setTargetsSnapshot(kept)
+    setPageIndex(0)
+    showToast('success', `Removed ${sel.length} from collection`)
   }
 
   // Translate the (minimized) filter panel into query conditions - used to
@@ -337,6 +373,8 @@ export default function TablePage() {
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
+    const mySeq = ++reqSeqRef.current
+    const stale = () => signal.aborted || mySeq !== reqSeqRef.current
 
     ;(async () => {
       try {
@@ -357,21 +395,23 @@ export default function TablePage() {
           (filters.subfamilies && filters.subfamilies.length > 0)
         )
 
-        // If no family/subfamily selection and no saved snapshot -> default listing (with facets)
-        if (!hasLineageFilters && !(targetsSnapshot && targetsSnapshot.length > 0)) {
+        // If no family/subfamily selection and no saved snapshot -> default listing (with facets).
+        // Never fall here while a collection is open: filters stay scoped to it.
+        if (!activeCollectionId && !hasLineageFilters && !(targetsSnapshot && targetsSnapshot.length > 0)) {
           const sortBy = sorting && sorting.length > 0 ? sorting[0].id : null
           const sortDir = sorting && sorting.length > 0 && sorting[0].desc ? 'desc' : 'asc'
           const proteinsUrl = `/api/proteins?page=${pageIndex + 1}&pageSize=${pageSize}${facetQS()}` + (sortBy ? `&sortBy=${encodeURIComponent(sortBy)}&sortDir=${sortDir}` : '')
           const d = await fetchProteinsGET(proteinsUrl, signal)
-          if (signal.aborted) return
+          if (stale()) return
           setData(d.items)
           setTotal(d.total)
           return
         }
 
-        // If a collection snapshot is present (via ?collection=...), use it as the source
-        if (!hasLineageFilters && (targetsSnapshot && targetsSnapshot.length > 0)) {
-          const targetIds = targetsSnapshot
+        // If a collection snapshot is present (via ?collection=...), use it as the source.
+        // When a collection is open this ALWAYS wins, so filters narrow within it.
+        if (activeCollectionId || (!hasLineageFilters && targetsSnapshot && targetsSnapshot.length > 0)) {
+          const targetIds = targetsSnapshot ?? []
           const sortBy = sorting && sorting.length > 0 ? sorting[0].id : null
           const sortDir = sorting && sorting.length > 0 && sorting[0].desc ? 'desc' : 'asc'
 
@@ -391,7 +431,7 @@ export default function TablePage() {
               setTotal(0)
               return
             }
-            if (signal.aborted) return
+            if (stale()) return
             setData((d as any).items || [])
             setTotal(targetIds ? targetIds.length : (d as any).total || 0)
             return
@@ -420,7 +460,7 @@ export default function TablePage() {
             setTotal(0)
             return
           }
-          if (signal.aborted) return
+          if (stale()) return
           setData((d as any).items || [])
           setTotal(targetIds ? targetIds.length : (d as any).total || 0)
           return
@@ -444,7 +484,7 @@ export default function TablePage() {
         const sortDir = sorting && sorting.length > 0 && sorting[0].desc ? 'desc' : 'asc'
         const proteinsUrl = `/api/proteins?page=${pageIndex + 1}&pageSize=${pageSize}&${params.toString()}` + (sortBy ? `&sortBy=${encodeURIComponent(sortBy)}&sortDir=${sortDir}` : '')
         const d = await fetchProteinsGET(proteinsUrl, signal)
-        if (signal.aborted) return
+        if (stale()) return
 
         let items = d.items || []
         if (filters.annotatedOnly === false) {
@@ -460,7 +500,7 @@ export default function TablePage() {
           }
 
           const hits = await fetchMmseqsHits(requests, signal)
-          if (signal.aborted) return
+          if (stale()) return
           const { targetIdToQueryCols } = buildTargetMaps(hits)
           items = mergeExtraCols(items, targetIdToQueryCols)
         }
@@ -476,13 +516,53 @@ export default function TablePage() {
     })()
 
     return () => controller.abort()
-  }, [pageIndex, pageSize, filters, sorting, targetsSnapshot])
+  }, [pageIndex, pageSize, filters, sorting, targetsSnapshot, activeCollectionId])
 
-  const handleApplyFilters = (newFilters: any) => {
-    setFilters((prev) => ({ ...prev, ...(newFilters as any) }))
-    setTargetsSnapshot(null)
+  const handleApplyFilters = async (newFilters: any) => {
+    const merged = { ...filters, ...(newFilters as any) }
+    setFilters(merged)
     setSearchActive(null)
     setPageIndex(0)
+
+    // Inside an open collection, filters narrow the collection's own subset; they
+    // must NOT fall back to the whole database. Intersect the filter matches with
+    // the collection's ids and keep the collection snapshot active.
+    if (activeCollectionId && collectionBaseIds.length > 0) {
+      try {
+        const conditions = filtersToConditions(merged)
+        if (conditions.length === 0) {
+          setTargetsSnapshot(collectionBaseIds)
+        } else {
+          const r = await fetch('/api/proteins/query', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ conditions, idsOnly: true }),
+          })
+          const d = r.ok ? await r.json() : { ids: [] }
+          const matchSet = new Set<string>((Array.isArray(d.ids) ? d.ids : []).map((x: any) => String(x)))
+          const inter = collectionBaseIds.filter((id) => matchSet.has(String(id)))
+          setTargetsSnapshot(inter)
+          if (inter.length === 0) showToast('info', 'No records in this collection match the filters')
+        }
+      } catch (e) {
+        showToast('error', 'Filtering the collection failed')
+      }
+      return
+    }
+
+    setTargetsSnapshot(null)
+    // Reflect the shareable filters in the URL (read back on load) so the link
+    // can be copied to restore the same family / subfamily / host selection.
+    try {
+      const sp = new URLSearchParams()
+      const fam: string[] = newFilters?.families ?? []
+      const sub: string[] = newFilters?.subfamilies ?? []
+      const hosts: string[] = newFilters?.hosts ?? []
+      if (fam.length) sp.set('family', fam.join(','))
+      if (sub.length) sp.set('subfamily', sub.join(','))
+      if (hosts.length) sp.set('host', hosts.join(','))
+      const qs = sp.toString()
+      window.history.replaceState(null, '', qs ? `/table?${qs}` : '/table')
+    } catch (e) {}
   }
 
   // Advanced search: compile conditions -> matching mcrdb_id list, load via the
@@ -524,10 +604,35 @@ export default function TablePage() {
         </div>
       )}
 
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-2xl font-bold">Protein table</h1>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <h1 className="text-2xl font-bold mr-1">Protein table</h1>
+        <button
+          type="button"
+          onClick={() => setFiltersOpen((v) => !v)}
+          className="inline-flex h-8 items-center rounded border bg-background px-3 text-sm hover:bg-muted"
+        >
+          {filtersOpen ? 'Hide filters' : 'Filters'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setAdvancedOpen((v) => !v)}
+          className={`inline-flex h-8 items-center rounded border px-3 text-sm hover:bg-muted ${advancedOpen ? 'bg-muted' : 'bg-background'}`}
+        >
+          Search{searchActive ? ` (${searchActive.count})` : ''}
+        </button>
+        <span className="text-sm text-muted-foreground tabular-nums">{total.toLocaleString()} results</span>
 
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2">
+          {activeCollectionId && (
+            <button
+              type="button"
+              onClick={removeSelectedFromCollection}
+              disabled={(selectedTargets?.length ?? 0) === 0}
+              className="inline-flex h-8 items-center rounded border border-rose-500/40 bg-background px-3 text-sm text-rose-600 hover:bg-rose-500/10 disabled:opacity-40 disabled:pointer-events-none dark:text-rose-400"
+            >
+              Remove{selectedTargets.length ? ` ${selectedTargets.length}` : ''} from collection
+            </button>
+          )}
           <TableWithColumnSelector
             data={data}
             total={total}
@@ -610,48 +715,55 @@ export default function TablePage() {
         </div>
       </div>
 
-      <TableBreadcrumb
-        family={filters.families && filters.families.length > 0 ? filters.families[0] : null}
-        subfamily={filters.subfamilies && filters.subfamilies.length > 0 ? filters.subfamilies[0] : null}
-      />
-
-      <div className="flex flex-col gap-4">
-        <SearchBuilder onRun={runSearch} onClear={clearSearch} activeCount={searchActive ? searchActive.count : null} />
-
-        <div className="w-full flex items-center justify-between">
-          <FiltersPanel
-            initialFamilies={filters.families}
-            initialSubfamilies={filters.subfamilies}
-            initialHosts={filters.hosts}
-            initialHostGroups={filters.hostGroups}
-            initialEnvironments={filters.environments}
-            initialYearMin={filters.yearMin}
-            initialYearMax={filters.yearMax}
-            initialAnnotatedOnly={filters.annotatedOnly}
-            initialSimilarityEnabled={filters.similarityEnabled}
-            initialPidentMin={filters.pidentMin}
-            initialQcovMin={filters.qcovMin}
-            onApplyAction={handleApplyFilters}
-          />
+      {advancedOpen && (
+        <div className="mb-4">
+          <SearchBuilder onRun={runSearch} onClear={clearSearch} activeCount={searchActive ? searchActive.count : null} />
         </div>
+      )}
 
-        <div className="w-full">
-          <Accordion type="single" collapsible value={mapOpen ? "map" : ""} onValueChange={(v) => setMapOpen(v === "map")}>{/* Map accordion */}
-            <AccordionItem value="map">
-              <AccordionTrigger className="rounded-md border border-primary/20 bg-card px-3 py-1">Map</AccordionTrigger>
-              <AccordionContent className="bg-card rounded border border-primary/20 p-3">
-                <MapWrapper
-                  family={filters.families && filters.families.length > 0 ? filters.families[0] : null}
-                  subfamily={filters.subfamilies && filters.subfamilies.length > 0 ? filters.subfamilies[0] : null}
-                />
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
-        </div>
+      <div className="mb-4 space-y-3">
+        <Accordion type="single" collapsible value={mapOpen ? "map" : ""} onValueChange={(v) => setMapOpen(v === "map")}>
+          <AccordionItem value="map">
+            <AccordionTrigger className="rounded-md border border-primary/20 bg-card px-3 py-1">Map</AccordionTrigger>
+            <AccordionContent className="bg-card rounded border border-primary/20 p-3">
+              <MapWrapper families={filters.families ?? []} subfamilies={filters.subfamilies ?? []} />
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
+        <Accordion type="single" collapsible>
+          <AccordionItem value="cooc">
+            <AccordionTrigger className="rounded-md border border-primary/20 bg-card px-3 py-1">Family combinations (UpSet)</AccordionTrigger>
+            <AccordionContent className="bg-card rounded border border-primary/20 p-3">
+              <FamilyUpset families={filters.families ?? []} subfamilies={filters.subfamilies ?? []} />
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
+      </div>
 
-        <div className="w-full min-w-0">
-          {/* Only render the table, not the column selector here */}
-            <TableWithColumnSelector
+      <div className="flex items-start gap-4">
+        {filtersOpen && (
+          <aside className="w-72 shrink-0">
+            <div className="sticky top-4">
+              <FiltersPanel
+                initialFamilies={filters.families}
+                initialSubfamilies={filters.subfamilies}
+                initialHosts={filters.hosts}
+                initialHostGroups={filters.hostGroups}
+                initialEnvironments={filters.environments}
+                initialYearMin={filters.yearMin}
+                initialYearMax={filters.yearMax}
+                initialAnnotatedOnly={filters.annotatedOnly}
+                initialSimilarityEnabled={filters.similarityEnabled}
+                initialPidentMin={filters.pidentMin}
+                initialQcovMin={filters.qcovMin}
+                onApplyAction={handleApplyFilters}
+              />
+            </div>
+          </aside>
+        )}
+
+        <div className="min-w-0 flex-1">
+          <TableWithColumnSelector
             data={data}
             total={total}
             pageIndex={pageIndex}
@@ -670,6 +782,7 @@ export default function TablePage() {
           />
         </div>
       </div>
+
     </main>
   )
 }

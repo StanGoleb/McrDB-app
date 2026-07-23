@@ -21,10 +21,10 @@ const FIELDS: { key: string; label: string; kind: "text" | "exact" | "year" }[] 
 ]
 const FIELD_KIND: Record<string, string> = Object.fromEntries(FIELDS.map((f) => [f.key, f.kind]))
 
-type Row = { connector: "AND" | "OR"; field: string; op: string; value: string; value2: string }
+type Row = { connector: "AND" | "OR"; negate: boolean; field: string; op: string; value: string; value2: string }
 
 function emptyRow(): Row {
-  return { connector: "AND", field: "any", op: "contains", value: "", value2: "" }
+  return { connector: "AND", negate: false, field: "any", op: "contains", value: "", value2: "" }
 }
 
 function rowsToConditions(rows: Row[]): Condition[] {
@@ -34,16 +34,16 @@ function rowsToConditions(rows: Row[]): Condition[] {
     if (kind === "year") {
       if (r.op === "range") {
         if (!r.value && !r.value2) return
-        out.push({ field: "year", op: "range", value: r.value, value2: r.value2, connector: i ? r.connector : undefined })
+        out.push({ field: "year", op: "range", value: r.value, value2: r.value2, connector: i ? r.connector : undefined, negate: r.negate || undefined })
       } else {
         if (!r.value.trim()) return
-        out.push({ field: "year", op: "is", value: r.value.trim(), connector: i ? r.connector : undefined })
+        out.push({ field: "year", op: "is", value: r.value.trim(), connector: i ? r.connector : undefined, negate: r.negate || undefined })
       }
       return
     }
     if (!r.value.trim()) return
     const op = kind === "exact" ? "is" : r.op === "is" ? "is" : "contains"
-    out.push({ field: r.field, op: op as any, value: r.value.trim(), connector: i ? r.connector : undefined })
+    out.push({ field: r.field, op: op as any, value: r.value.trim(), connector: i ? r.connector : undefined, negate: r.negate || undefined })
   })
   return out
 }
@@ -77,7 +77,7 @@ export default function SearchBuilder({ onRun, onClear, activeCount }: {
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") runLine() }}
-          placeholder='Search - e.g.  [Organism] Escherichia coli AND [Host] pig   (or  organism:coli host:pig)'
+          placeholder='Search - e.g.  organism:coli AND NOT host:pig   (or  [Organism] Escherichia coli)'
           className="h-9 px-3 rounded border bg-background text-sm flex-1"
         />
         <Button size="sm" onClick={runLine}>Search</Button>
@@ -94,11 +94,16 @@ export default function SearchBuilder({ onRun, onClear, activeCount }: {
       <p className="text-xs text-muted-foreground">
         Tag a field with <span className="font-mono">[Field]</span> or <span className="font-mono">field:value</span> (organism, strain,
         host, host_group, environment, country, family, subfamily, product, accession, year). Untagged words search all fields.
-        Combine terms with <span className="font-mono">AND</span> / <span className="font-mono">OR</span>.
+        Combine terms with <span className="font-mono">AND</span> / <span className="font-mono">OR</span> /
+        <span className="font-mono"> NOT</span> (e.g. <span className="font-mono">coli AND NOT host:pig</span>).
       </p>
 
       {advanced && (
         <div className="rounded border border-border p-2 space-y-2">
+          <p className="text-xs text-muted-foreground">
+            Build the same query by picking fields and values, no syntax needed. Choose a field, a condition and a
+            value, add NOT to exclude, and combine rows with AND / OR.
+          </p>
           {rows.map((r, i) => {
             const kind = FIELD_KIND[r.field]
             return (
@@ -116,6 +121,14 @@ export default function SearchBuilder({ onRun, onClear, activeCount }: {
                   className="h-9 rounded border bg-background text-sm">
                   {FIELDS.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
                 </select>
+                <button
+                  type="button"
+                  onClick={() => setRows((rs) => rs.map((x, j) => j === i ? { ...x, negate: !x.negate } : x))}
+                  title="Negate this condition (NOT)"
+                  className={`h-9 px-2 rounded border text-sm ${r.negate ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/40' : 'bg-background text-muted-foreground'}`}
+                >
+                  NOT
+                </button>
                 {kind === "year" ? (
                   <select value={r.op} onChange={(e) => setRows((rs) => rs.map((x, j) => j === i ? { ...x, op: e.target.value } : x))}
                     className="h-9 rounded border bg-background text-sm">

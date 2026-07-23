@@ -4,6 +4,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import ContigList, { type ContigWithHits } from './ContigList'
+import BackLink from '@/app/components/BackLink'
 
 type GenomeRow = {
   assembly_accession: string
@@ -114,11 +115,9 @@ export default function GenomeDetailsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <BackLink fallbackHref="/genomes" fallbackLabel="Back to genomes" />
           <Link href="/genomes" className="px-3 py-2 rounded bg-secondary text-secondary-foreground hover:bg-secondary/80 border border-secondary/40 transition-colors text-sm">
-            Back to genomes
-          </Link>
-          <Link href="/table" className="px-3 py-2 rounded bg-secondary text-secondary-foreground hover:bg-secondary/80 border border-secondary/40 transition-colors text-sm">
-            Back to proteins
+            Genomes
           </Link>
         </div>
       </div>
@@ -181,20 +180,17 @@ export default function GenomeDetailsPage() {
       <section className="bg-card rounded border border-primary/20 p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold">Contigs &amp; gene hits</h2>
-            <p className="text-xs text-muted-foreground">
-              Genes are annotated by AMRFinderPlus (AMR), MetGeneDB and MetHMM (metal-resistance), plus mcr genes themselves; other CDS on the contig are not currently ingested.
-              The <span className="font-mono">gene</span> column shows the unified label; per-tool metrics (identity / coverage / e-value / bitscore) and the AMR class are shown alongside.
-              Δ idx / Δ bp are signed relative to the nearest mcr gene on the same contig (negative = upstream).
-              Contig-level mobility (geNomad, MOBsuite, MGE and transposon predictions) is shown in each contig header.
-              {totalContigs != null && !includeEmpty
-                ? ` Showing contigs with hits only (${contigs?.length ?? 0} of ${totalContigs}).`
-                : null}
-            </p>
+            <h2 className="text-lg font-semibold">Contigs</h2>
+            {totalContigs != null && !includeEmpty ? (
+              <p className="text-xs text-muted-foreground">
+                {contigs?.length ?? 0} of {totalContigs} with gene hits
+              </p>
+            ) : null}
           </div>
           <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
             <input
               type="checkbox"
+              className="accent-primary size-4"
               checked={includeEmpty}
               onChange={(e) => setIncludeEmpty(e.target.checked)}
             />

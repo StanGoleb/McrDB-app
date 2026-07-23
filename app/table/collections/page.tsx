@@ -4,15 +4,8 @@ import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
-
-type CollectionEntry = {
-  id: string
-  name: string
-  createdAt: number
-  filters?: { families?: string[]; subfamilies?: string[]; hosts?: string[] }
-  ids?: string[]
-  count?: number
-}
+import { readCollections, writeCollections, type CollectionEntry } from '@/lib/collections'
+import BackLink from '@/app/components/BackLink'
 
 export default function CollectionsPage() {
   const [collections, setCollections] = useState<CollectionEntry[]>([])
@@ -21,13 +14,7 @@ export default function CollectionsPage() {
   const router = useRouter()
 
   useEffect(() => {
-    try {
-      const c = document.cookie.split('; ').find((s) => s.startsWith('mcr_collections='))
-      const arr = c ? JSON.parse(decodeURIComponent(c.split('=')[1] || '')) : []
-      setCollections(Array.isArray(arr) ? arr : [])
-    } catch (e) {
-      setCollections([])
-    }
+    setCollections(readCollections())
   }, [])
 
   // Populate counts for collections using stored ids or count metadata
@@ -47,7 +34,7 @@ export default function CollectionsPage() {
   }, [collections])
 
   const persist = (arr: CollectionEntry[]) => {
-    document.cookie = `mcr_collections=${encodeURIComponent(JSON.stringify(arr))}; path=/; max-age=${60 * 60 * 24 * 30}`
+    writeCollections(arr)
     setCollections(arr)
   }
 
@@ -152,9 +139,7 @@ export default function CollectionsPage() {
       <div className="flex items-center justify-between mb-4">
         <h1 className="text-2xl font-bold">Collections</h1>
         <div className="flex items-center gap-2">
-          <Link href="/table" className="px-3 py-2 rounded bg-secondary text-secondary-foreground hover:bg-secondary/80 border border-secondary/40 transition-colors text-sm">
-            Back to table
-          </Link>
+          <BackLink fallbackHref="/table" fallbackLabel="Back to table" />
         </div>
       </div>
 

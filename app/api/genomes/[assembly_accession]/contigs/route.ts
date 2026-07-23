@@ -1,5 +1,19 @@
 import { NextResponse } from 'next/server'
+import fs from 'node:fs'
+import path from 'node:path'
 import { getDb } from '@/lib/server/db'
+
+// Group ids that have a precomputed clinker comparison figure (read once).
+const CLINKER_DIR = path.join(process.env.MCRDB_DATA_DIR || '/data', 'clinker_groups')
+let clinkerGroups: Set<string> | null = null
+function hasClinker(groupId: number | null): boolean {
+  if (groupId == null) return false
+  if (clinkerGroups == null) {
+    try { clinkerGroups = new Set(fs.readdirSync(CLINKER_DIR).filter((f) => f.endsWith('.html')).map((f) => f.slice(1, -5))) }
+    catch { clinkerGroups = new Set() }
+  }
+  return clinkerGroups.has(String(groupId))
+}
 
 // Returns all contigs for an assembly together with the hits (genes) found
 // on each contig. Contigs are ordered so the most informative ones come first
@@ -10,6 +24,7 @@ import { getDb } from '@/lib/server/db'
 type ContigRow = {
   contig_id: string
   nuc_core: string | null
+  length: number | null
   is_no_asm: number | null
   contig_class: string | null
   has_mcr: number | null
@@ -76,6 +91,9 @@ type HitRow = {
   methmm_evalue: number | null
   methmm_bitscore: number | null
   genomad_classification: string | null
+  neighborhood_type: number | null
+  neighborhood_size: number | null
+  neighborhood_products: string | null
 }
 
 function deriveTool(h: HitRow): string | null {
@@ -118,7 +136,7 @@ export async function GET(_request: Request, context: any) {
 
     const contigs = db
       .prepare(
-        `SELECT contig_id, nuc_core, is_no_asm, contig_class, has_mcr, mcr_genes_count,
+        `SELECT contig_id, nuc_core, length, is_no_asm, contig_class, has_mcr, mcr_genes_count,
                 genomad_chromosome_score, genomad_plasmid_score, genomad_virus_score,
                 genomad_classification,
                 mob_molecule_type, mob_primary_cluster, mob_secondary_cluster,
@@ -162,8 +180,10 @@ export async function GET(_request: Request, context: any) {
                 amr_gene, amr_pident, amr_qcov, amr_type, amr_class, amr_subclass,
                 metgene_gene, metgene_fident, metgene_qcov, metgene_evalue, metgene_bitscore,
                 methmm_gene, methmm_evalue, methmm_bitscore,
-                genomad_classification
+                genomad_classification,
+                neighborhood_type, nt.size AS neighborhood_size, nt.top_products AS neighborhood_products
          FROM hits
+         LEFT JOIN neighborhood_types nt ON nt.type_id = hits.neighborhood_type
          WHERE assembly_id = ?
          ORDER BY contig_id ASC,
                   CASE WHEN gene_idx IS NULL THEN 1 ELSE 0 END,
@@ -211,13 +231,58 @@ export async function GET(_request: Request, context: any) {
       }
     }
 
+    // Backbone CDS around the mcr (all genes, not just resistance hits), so the
+    // gene map shows the real neighbourhood. Grouped per contig by nuc_core.
+    const cdsRows = db
+      .prepare('SELECT nuc_core, start, end, strand, product, protein_id, is_mcr FROM contig_cds WHERE assembly = ?')
+      .all(assemblyAcc) as Array<{ nuc_core: string; start: number; end: number; strand: number; product: string; protein_id: string; is_mcr: number }>
+    const cdsByNuc = new Map<string, typeof cdsRows>()
+    for (const r of cdsRows) {
+      const list = cdsByNuc.get(r.nuc_core)
+      if (list) list.push(r)
+      else cdsByNuc.set(r.nuc_core, [r])
+    }
+
+    // Neighbourhood similarity group per contig (for the clinker comparison link).
+    const groupRows = db.prepare('SELECT contig, group_id FROM contig_group WHERE assembly = ?').all(assemblyAcc) as Array<{ contig: string; group_id: number }>
+    const groupByNuc = new Map(groupRows.map((r) => [r.contig, r.group_id]))
+
     const out = contigs.map((c) => {
       const { mge_elements, tncomp_elements, ...rest } = c
+      const groupId = groupByNuc.get(c.nuc_core as string) ?? null
+      const baseHits = (hitsByContig.get(c.contig_id) ?? []).map((h) => ({ ...h, tool: deriveTool(h) }))
+      // Add backbone CDS whose midpoint is not already inside a resistance hit
+      // (those are drawn from hits with their proper class); the rest are "other".
+      const ranges = baseHits
+        .filter((h) => h.hit_start != null && h.hit_end != null)
+        .map((h) => [Math.min(h.hit_start as number, h.hit_end as number), Math.max(h.hit_start as number, h.hit_end as number)] as [number, number])
+      const cds = (cdsByNuc.get(c.nuc_core as string) ?? [])
+        .filter((g) => { const mid = (g.start + g.end) / 2; return !ranges.some(([lo, hi]) => mid >= lo && mid <= hi) })
+        .map((g) => ({
+          hit_uid: `cds-${g.protein_id}-${g.start}`,
+          contig_id: c.contig_id,
+          protein_accession: g.protein_id,
+          protein_key: null,
+          gene_label: g.product,
+          tool: 'cds',
+          hit_start: g.start, hit_end: g.end, gene_idx: null,
+          strand: g.strand,
+          is_mcr: g.is_mcr ? 1 : 0, is_arg: 0, is_mrg: 0,
+          dist_to_nearest_mcr_idx: null, dist_to_nearest_mcr_bp: null,
+          mcr_family: null, mcr_subfamily: null, closest_family: null, closest_subfamily: null,
+          amr_gene: null, amr_pident: null, amr_qcov: null, amr_type: null, amr_class: null, amr_subclass: null,
+          metgene_gene: null, metgene_fident: null, metgene_qcov: null, metgene_evalue: null, metgene_bitscore: null,
+          methmm_gene: null, methmm_evalue: null, methmm_bitscore: null,
+          genomad_classification: null,
+          neighborhood_type: null, neighborhood_size: null, neighborhood_products: null,
+        })) as any[]
       return {
         ...rest,
+        neighborhood_group: groupId,
+        has_clinker: hasClinker(groupId),
         mge_elements: parseElements(mge_elements),
         tncomp_elements: parseElements(tncomp_elements),
-        hits: (hitsByContig.get(c.contig_id) ?? []).map((h) => ({ ...h, tool: deriveTool(h) })),
+        hits: [...baseHits, ...cds],
       }
     })
 
