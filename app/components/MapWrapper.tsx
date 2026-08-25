@@ -169,7 +169,6 @@ export default function MapWrapper({ families = null, subfamilies = null }: MapW
   }
 
   const timelineReady = mode === 'timeline' && tl && frames && tl.years.min != null && tl.years.max != null && year != null
-  const wrapperHeight = 600
   const modeBtn = (active: boolean) =>
     `h-8 px-3 text-sm border first:rounded-l last:rounded-r ${active ? 'bg-primary text-primary-foreground border-primary' : 'bg-background hover:bg-muted'}`
 
@@ -201,7 +200,7 @@ export default function MapWrapper({ families = null, subfamilies = null }: MapW
             </button>
             <input
               type="range"
-              className="w-40 flex-1 accent-primary sm:w-auto"
+              className="min-w-24 flex-1 accent-primary"
               min={tl!.years.min!}
               max={tl!.years.max!}
               value={year!}
@@ -215,7 +214,7 @@ export default function MapWrapper({ families = null, subfamilies = null }: MapW
         )}
       </div>
 
-      <div style={{ height: wrapperHeight }}>
+      <div className="h-[420px] md:h-[600px]">
         {mode === 'total' ? (
           loading ? (
             <div className="flex items-center justify-center h-full"><p className="text-lg">Loading map data...</p></div>
