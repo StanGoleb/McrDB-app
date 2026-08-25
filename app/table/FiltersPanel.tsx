@@ -59,7 +59,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
   useEffect(() => {
     let mounted = true
     fetch('/api/metadata/facets', { cache: 'no-store' })
-      .then(r => r.json())
+      .then(r => { if (!r.ok) throw new Error(`facets ${r.status}`); return r.json() })
       .then((d: any) => {
         if (!mounted) return
         setHostGroups(Array.isArray(d?.host_groups) ? d.host_groups.map((x: any) => x.value) : [])
@@ -73,7 +73,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
   useEffect(() => {
     let mounted = true
     fetch('/api/metadata/filters', { cache: 'no-store' })
-      .then(r => r.json())
+      .then(r => { if (!r.ok) throw new Error(`filters ${r.status}`); return r.json() })
       .then((idx: Record<string, string[]>) => {
         if (!mounted) return
         const map: Record<string, string[]> = {}
