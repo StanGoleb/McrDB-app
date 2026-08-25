@@ -655,7 +655,7 @@ export default function TablePage() {
             onSortingChange={setSorting}
           />
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm" className="text-xs px-2 py-1">Add {bulkLabel} to collection</Button>
@@ -745,10 +745,10 @@ export default function TablePage() {
         </Accordion>
       </div>
 
-      <div className="flex items-start gap-4">
+      <div className="flex flex-col items-start gap-4 lg:flex-row">
         {filtersOpen && (
-          <aside className="w-72 shrink-0">
-            <div className="sticky top-4">
+          <aside className="w-full lg:w-72 lg:shrink-0">
+            <div className="lg:sticky lg:top-4">
               <FiltersPanel
                 initialFamilies={filters.families}
                 initialSubfamilies={filters.subfamilies}
@@ -767,7 +767,7 @@ export default function TablePage() {
           </aside>
         )}
 
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 w-full flex-1">
           <TableWithColumnSelector
             data={data}
             total={total}

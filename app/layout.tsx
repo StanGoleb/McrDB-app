@@ -20,7 +20,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
       <body className="min-h-screen flex flex-col">
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
           <Navbar />
-          <section className="flex-1 mx-20 mt-6 mb-8">
+          <section className="flex-1 mx-4 sm:mx-8 xl:mx-20 mt-6 mb-8">
             {children}
           </section>
           <Footer />

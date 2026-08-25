@@ -8,10 +8,10 @@ export default function Home() {
   return (
     <main className="text-center">
       <h1 className="text-3xl font-bold">Welcome to MCRDb</h1>
-      <ErrorBoundary label="mapa">
+      <ErrorBoundary label="map">
         <MapWrapper />
       </ErrorBoundary>
-      <ErrorBoundary label="kafelki rodzin">
+      <ErrorBoundary label="family tiles">
         <McrTilesWrapper />
       </ErrorBoundary>
 
@@ -21,7 +21,7 @@ export default function Home() {
           Pairwise amino-acid identity between the mcr reference prototypes, from the all-vs-116 MMseqs2 search.
           The family view reports the maximum divergence between families; the subfamily view resolves every reference pair.
         </p>
-        <ErrorBoundary label="macierz podobieństwa">
+        <ErrorBoundary label="homology matrix">
           <HomologyMatrix />
         </ErrorBoundary>
 

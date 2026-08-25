@@ -174,15 +174,15 @@ export default function WorldMap({ counts, breakdown = {}, breakdownBy = 'family
 
   if (!countries) {
     return (
-      <div className="w-full max-w-5xl mx-auto flex items-center justify-center" style={{ height: 600 }}>
+      <div className="w-full h-full max-w-5xl mx-auto flex items-center justify-center">
         <p className="text-lg">Loading map…</p>
       </div>
     )
   }
 
   return (
-    <div className="w-full max-w-5xl mx-auto">
-      <MapContainer center={[5, 20]} zoom={2} minZoom={2} maxZoom={8} style={{ height: 600, width: '100%' }} preferCanvas>
+    <div className="w-full h-full max-w-5xl mx-auto">
+      <MapContainer center={[5, 20]} zoom={2} minZoom={2} maxZoom={8} style={{ height: '100%', width: '100%' }} preferCanvas>
         <TileLayer url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png" noWrap />
         <GeoJSON ref={geoJsonRef} data={countries} style={style} onEachFeature={onEachFeature} />
         {points && year != null && <TimelineDots points={points} year={year} />}
