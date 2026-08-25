@@ -29,11 +29,18 @@ ENV NODE_ENV=production \
     # Databases are NOT baked into the image — they are mounted read-only here.
     MCRDB_DATA_DIR=/data
 
-# MMseqs2 (avx2 static build) powers the in-app protein sequence-search box.
+# MMseqs2 static builds power the in-app protein sequence-search box. Both the
+# avx2 and sse41 builds are installed and a wrapper picks one per the runtime
+# CPU: the avx2 binary dies with SIGILL on hosts without AVX2 (e.g. QEMU VMs
+# exposing only SSE4.1), which surfaced as "mmseqs createdb failed (exit null)".
 RUN apt-get update \
  && apt-get install -y --no-install-recommends curl ca-certificates \
  && curl -sSL https://mmseqs.com/latest/mmseqs-linux-avx2.tar.gz | tar -xz -C /opt \
- && ln -s /opt/mmseqs/bin/mmseqs /usr/local/bin/mmseqs \
+ && mv /opt/mmseqs /opt/mmseqs-avx2 \
+ && curl -sSL https://mmseqs.com/latest/mmseqs-linux-sse41.tar.gz | tar -xz -C /opt \
+ && mv /opt/mmseqs /opt/mmseqs-sse41 \
+ && printf '#!/bin/sh\nif grep -qw avx2 /proc/cpuinfo; then exec /opt/mmseqs-avx2/bin/mmseqs "$@"; fi\nexec /opt/mmseqs-sse41/bin/mmseqs "$@"\n' > /usr/local/bin/mmseqs \
+ && chmod +x /usr/local/bin/mmseqs \
  && apt-get purge -y curl && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
 
 # Run as the unprivileged `node` user that the base image already provides.
