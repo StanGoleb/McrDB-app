@@ -31,9 +31,6 @@ type CollectionEntry = {
 }
 
 export default function TablePage() {
-  // Read initial query params on the client to avoid using `useSearchParams` in build-time prerender.
-  const initialFamilies: string[] = []
-  const initialSubfamilies: string[] = []
   const [mapOpen, setMapOpen] = useState(false)
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(true)
@@ -41,7 +38,7 @@ export default function TablePage() {
   const [total, setTotal] = useState(0)
   const [pageIndex, setPageIndex] = useState(0)
   const [pageSize, setPageSize] = useState(20)
-  const [filters, setFilters] = useState<{ families?: string[]; subfamilies?: string[]; hosts?: string[]; hostGroups?: string[]; environments?: string[]; yearMin?: number | null; yearMax?: number | null; pidentMin?: number; qcovMin?: number; annotatedOnly?: boolean; similarityEnabled?: boolean }>({ families: initialFamilies, subfamilies: initialSubfamilies, hosts: [], hostGroups: [], environments: [], yearMin: null, yearMax: null, pidentMin: 90, qcovMin: 95, annotatedOnly: true, similarityEnabled: false })
+  const [filters, setFilters] = useState<{ families?: string[]; subfamilies?: string[]; hosts?: string[]; hostGroups?: string[]; environments?: string[]; yearMin?: number | null; yearMax?: number | null; pidentMin?: number; qcovMin?: number; annotatedOnly?: boolean; similarityEnabled?: boolean }>({ families: [], subfamilies: [], hosts: [], hostGroups: [], environments: [], yearMin: null, yearMax: null, pidentMin: 90, qcovMin: 95, annotatedOnly: true, similarityEnabled: false })
   const [selectedColumns, setSelectedColumns] = useState<string[]>([])
   const [sorting, setSorting] = useState<any[]>([])
   const [targetsSnapshot, setTargetsSnapshot] = useState<string[] | null>(null)
@@ -257,8 +254,12 @@ export default function TablePage() {
     const c: any[] = []
     if (f.families?.length) c.push({ field: 'family', op: 'in', value: f.families.join(','), closest: !annotated })
     if (f.subfamilies?.length) c.push({ field: 'subfamily', op: 'in', value: f.subfamilies.join(','), closest: !annotated })
+    if (f.hosts?.length) c.push({ field: 'host', op: 'in', value: f.hosts.join(',') })
     if (f.hostGroups?.length) c.push({ field: 'host_group', value: f.hostGroups.join(',') })
     if (f.environments?.length) c.push({ field: 'environment', value: f.environments.join(',') })
+    if (f.yearMin != null && f.yearMax != null) c.push({ field: 'year', op: 'range', value: String(f.yearMin), value2: String(f.yearMax) })
+    else if (f.yearMin != null) c.push({ field: 'year', op: 'gte', value: String(f.yearMin) })
+    else if (f.yearMax != null) c.push({ field: 'year', op: 'lte', value: String(f.yearMax) })
     if (f.similarityEnabled && !annotated) {
       if (f.pidentMin != null) c.push({ field: 'closest_pident', op: 'gte', value: String(f.pidentMin) })
       if (f.qcovMin != null) c.push({ field: 'closest_qcov', op: 'gte', value: String(f.qcovMin) })
@@ -574,7 +575,11 @@ export default function TablePage() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ conditions, idsOnly: true }),
       })
-      if (!r.ok) { showToast('error', 'Search failed'); return }
+      if (!r.ok) {
+        const d = await r.json().catch(() => null)
+        showToast('error', typeof d?.error === 'string' ? d.error : 'Search failed')
+        return
+      }
       const d = await r.json()
       const ids: string[] = Array.isArray(d.ids) ? d.ids : []
       setFilters((prev) => ({ ...prev, families: [], subfamilies: [] }))

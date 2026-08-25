@@ -31,7 +31,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
       return (
         <div className="mx-auto my-4 max-w-2xl rounded border border-rose-500/40 bg-rose-500/10 p-4 text-left">
           <p className="font-semibold text-rose-700 dark:text-rose-300">
-            {this.props.label ? `Nie udało się załadować: ${this.props.label}` : 'Ten fragment strony się nie załadował'}
+            {this.props.label ? `Failed to load: ${this.props.label}` : 'This part of the page failed to load'}
           </p>
           <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-xs text-rose-800 dark:text-rose-200">
             {error.message || String(error)}
@@ -40,7 +40,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
             onClick={() => this.setState({ error: null })}
             className="mt-3 rounded bg-rose-600 px-3 py-1.5 text-sm text-white hover:bg-rose-700"
           >
-            Spróbuj ponownie
+            Try again
           </button>
         </div>
       )

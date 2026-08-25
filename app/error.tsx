@@ -12,14 +12,14 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-16 text-center space-y-4">
-      <h1 className="text-2xl font-bold text-rose-600 dark:text-rose-400">Ta strona się nie wyrenderowała</h1>
-      <p className="text-muted-foreground">Poniżej dokładny błąd, który ją zablokował:</p>
+      <h1 className="text-2xl font-bold text-rose-600 dark:text-rose-400">This page failed to render</h1>
+      <p className="text-muted-foreground">The exact error that blocked it:</p>
       <pre className="text-left text-sm bg-card border border-rose-500/30 rounded p-3 overflow-x-auto whitespace-pre-wrap">
         {error?.message || String(error)}
         {error?.digest ? `\n\ndigest: ${error.digest}` : ''}
       </pre>
       <button onClick={() => reset()} className="px-4 py-2 rounded bg-primary text-primary-foreground hover:opacity-90">
-        Spróbuj ponownie
+        Try again
       </button>
     </main>
   )

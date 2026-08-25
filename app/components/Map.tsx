@@ -1,14 +1,11 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { MapContainer, TileLayer, GeoJSON } from 'react-leaflet'
 import type { Feature, FeatureCollection } from 'geojson'
 import L from 'leaflet'
 import chroma from 'chroma-js'
 import 'leaflet/dist/leaflet.css'
-
-import countriesData from '@/public/data/countries.json'
-import { COUNTRY_NAME_MAP } from '@/lib/api/countryNameMap'
 
 type MapProps = {
   counts: Record<string, number>
@@ -24,6 +21,18 @@ function getCountryKey(feature?: Feature): string | null {
 
 export default function Map({ counts, breakdown = {}, breakdownBy = 'family', showBreakdown = false }: MapProps) {
   const geoJsonRef = useRef<L.GeoJSON<any>>(null)
+
+  // The country geometry is ~14 MB, so it is fetched from public/ at runtime
+  // (and browser-cached) instead of being compiled into the JS bundle.
+  const [countries, setCountries] = useState<FeatureCollection | null>(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch('/data/countries.json', { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (!controller.signal.aborted && d) setCountries(d as FeatureCollection) })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [])
 
   const values = Object.values(counts)
   const logValues = values.map(v => Math.log1p(v))
@@ -88,11 +97,19 @@ export default function Map({ counts, breakdown = {}, breakdownBy = 'family', sh
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [counts, breakdown, breakdownBy, showBreakdown])
 
+  if (!countries) {
+    return (
+      <div className="w-full max-w-5xl mx-auto flex items-center justify-center" style={{ height: 600 }}>
+        <p className="text-lg">Loading map…</p>
+      </div>
+    )
+  }
+
   return (
     <div className="w-full max-w-5xl mx-auto">
       <MapContainer center={[5, 20]} zoom={2} minZoom={2} maxZoom={8} style={{ height: 600, width: '100%' }}>
         <TileLayer url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png" noWrap />
-        <GeoJSON ref={geoJsonRef} data={countriesData as FeatureCollection} style={style} onEachFeature={onEachFeature} />
+        <GeoJSON ref={geoJsonRef} data={countries} style={style} onEachFeature={onEachFeature} />
       </MapContainer>
     </div>
   )

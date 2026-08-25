@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getDb, clampPage, clampPageSize } from '@/lib/server/db'
+import { getDb, clampPage, clampPageSize, escapeLike } from '@/lib/server/db'
 
 type GenomeRow = {
   assembly_accession: string
@@ -56,8 +56,8 @@ export async function GET(request: Request) {
     const where: string[] = []
     const params: any[] = []
     if (q) {
-      where.push('assembly_id LIKE ?')
-      params.push(`%${q}%`)
+      where.push(`assembly_id LIKE ? ESCAPE '\\'`)
+      params.push(`%${escapeLike(q)}%`)
     }
     if (environment) {
       where.push('annotated_environment = ?')

@@ -38,6 +38,11 @@ export const QUERY_FIELDS = [
   'country', 'family', 'subfamily', 'product', 'accession', 'year',
 ]
 
+// every field the compiler understands (superset of QUERY_FIELDS)
+export const KNOWN_FIELDS = new Set([
+  ...QUERY_FIELDS, 'id', 'closest_pident', 'closest_qcov',
+])
+
 function splitVals(v: string): string[] {
   return v.split(',').map((x) => x.trim()).filter(Boolean)
 }
@@ -59,7 +64,7 @@ function likeAnd(cols: string[], value: string, params: any[]): string {
   return `(${perWord.join(' AND ')})`
 }
 
-function compileOne(c: Condition, params: any[]): string | null {
+function compileOne(c: Condition, params: any[], unknown: string[]): string | null {
   const field = (c.field || 'any').toLowerCase()
   const val = (c.value ?? '').trim()
   let sql: string | null = null
@@ -84,6 +89,8 @@ function compileOne(c: Condition, params: any[]): string | null {
     const a = Number(c.value), b = Number(c.value2)
     if (c.op === 'range' && Number.isFinite(a) && Number.isFinite(b)) {
       sql = `mcrdb_collection_year BETWEEN ? AND ?`; params.push(Math.min(a, b), Math.max(a, b))
+    } else if ((c.op === 'gte' || c.op === 'lte') && Number.isFinite(a)) {
+      sql = `mcrdb_collection_year ${c.op === 'lte' ? '<=' : '>='} ?`; params.push(a)
     } else if (Number.isFinite(a)) { sql = `mcrdb_collection_year = ?`; params.push(a) }
     else return null
   } else if (field === 'closest_pident' || field === 'closest_qcov') {
@@ -104,22 +111,31 @@ function compileOne(c: Condition, params: any[]): string | null {
     sql = inClause(EXACT_COLUMNS[field], splitVals(val), params)
   } else if (TEXT_COLUMNS[field]) {
     if (!val) return null
-    if (c.op === 'is') { sql = `LOWER(${TEXT_COLUMNS[field]}) = LOWER(?)`; params.push(val) }
+    if (c.op === 'in') sql = inClause(TEXT_COLUMNS[field], splitVals(val), params)
+    else if (c.op === 'is') { sql = `LOWER(${TEXT_COLUMNS[field]}) = LOWER(?)`; params.push(val) }
     else sql = likeAnd([TEXT_COLUMNS[field]], val, params)
   } else {
+    unknown.push(field)
     return null
   }
 
-  if (sql && c.negate) sql = `NOT (${sql})`
+  // IS NOT TRUE (not plain NOT) so rows where the column is NULL — an unknown
+  // host, year, etc. — are included in the complement, matching what a user
+  // means by "NOT X" in a search UI.
+  if (sql && c.negate) sql = `(${sql}) IS NOT TRUE`
   return sql
 }
 
-export function compileQuery(conditions: Condition[] | undefined | null): { sql: string; params: any[] } {
+// `unknownFields` lists condition fields the compiler does not understand.
+// Callers must treat a non-empty list as an error: those conditions compile to
+// nothing, so silently running the query would return the unfiltered table.
+export function compileQuery(conditions: Condition[] | undefined | null): { sql: string; params: any[]; unknownFields: string[] } {
   const params: any[] = []
-  if (!Array.isArray(conditions) || conditions.length === 0) return { sql: '1=1', params }
+  const unknownFields: string[] = []
+  if (!Array.isArray(conditions) || conditions.length === 0) return { sql: '1=1', params, unknownFields }
   let expr = ''
   for (const c of conditions) {
-    const part = compileOne(c, params)
+    const part = compileOne(c, params, unknownFields)
     if (!part) continue
     if (!expr) expr = part
     else {
@@ -127,7 +143,7 @@ export function compileQuery(conditions: Condition[] | undefined | null): { sql:
       expr = `(${expr}) ${conn} (${part})`
     }
   }
-  return { sql: expr || '1=1', params }
+  return { sql: expr || '1=1', params, unknownFields }
 }
 
 // Parse a "smart" search line into conditions.
@@ -139,7 +155,10 @@ export function parseSmartQuery(input: string): Condition[] {
   const conds: Condition[] = []
   let nextConn: Connector = 'AND'
   let nextNeg = false
-  const re = /\[([A-Za-z_]+)\]\s*([^[]+?)(?=(\[[A-Za-z_]+\])|\bAND\b|\bOR\b|\bNOT\b|$)|([A-Za-z_]+):("[^"]+"|\S+)|\bAND\b|\bOR\b|\bNOT\b|([^[\sAO][^[]*?)(?=(\[[A-Za-z_]+\])|\bAND\b|\bOR\b|\bNOT\b|$)/g
+  // NOTE: the bare-word alternative must not exclude any leading letters — the
+  // AND/OR/NOT alternatives are tried first, so words like "Australia" or
+  // "Ovis" are only reached here when they are not a bare connector.
+  const re = /\[([A-Za-z_]+)\]\s*([^[]+?)(?=(\[[A-Za-z_]+\])|\bAND\b|\bOR\b|\bNOT\b|$)|([A-Za-z_]+):("[^"]+"|\S+)|\bAND\b|\bOR\b|\bNOT\b|([^[\s][^[]*?)(?=(\[[A-Za-z_]+\])|\bAND\b|\bOR\b|\bNOT\b|$)/g
   let m: RegExpExecArray | null
   while ((m = re.exec(s)) !== null) {
     if (m[0] === 'AND') { nextConn = 'AND'; continue }

@@ -7,9 +7,6 @@ import {
   DropdownMenuCheckboxItem,
 } from "@/components/ui/dropdown-menu"
 
-// Domyślnie pokazuj minimalny zestaw; dynamiczne kolumny mmseqs użytkownik włączy w selektorze.
-const DEFAULT_COLUMNS = ["protein_id"]
-
 export function ColumnSelector({
   allColumns,
   selected,

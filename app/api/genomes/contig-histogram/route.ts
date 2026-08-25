@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getDb } from '@/lib/server/db'
+import { getDb, escapeLike } from '@/lib/server/db'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -26,7 +26,7 @@ function compute(q: string, environment: string): Payload {
   const db = getDb('genomes')
   const where: string[] = ['c.has_mcr=1', 'c.length IS NOT NULL', 'c.length > 0']
   const params: any[] = []
-  if (q) { where.push('a.assembly_id LIKE ?'); params.push(`%${q}%`) }
+  if (q) { where.push(`a.assembly_id LIKE ? ESCAPE '\\'`); params.push(`%${escapeLike(q)}%`) }
   if (environment) { where.push('a.annotated_environment = ?'); params.push(environment) }
   const rows = db
     .prepare(

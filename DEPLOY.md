@@ -37,11 +37,19 @@ mmseqs WAL (one-off after each data refresh):
 
 ```bash
 sqlite3 /srv/mcrdb/data/genomes.sqlite  "CREATE INDEX IF NOT EXISTS idx_contigs_asm ON contigs(assembly_id);"
-sqlite3 /srv/mcrdb/data/proteins.sqlite "CREATE INDEX IF NOT EXISTS idx_protein_accession ON proteins(protein_accession);
-  CREATE INDEX IF NOT EXISTS idx_closest_family ON proteins(closest_family);
-  CREATE INDEX IF NOT EXISTS idx_closest_subfamily ON proteins(closest_subfamily);
-  CREATE INDEX IF NOT EXISTS idx_closest_pident ON proteins(closest_pident);
-  CREATE INDEX IF NOT EXISTS idx_closest_qcov ON proteins(closest_qcov);"
+sqlite3 /srv/mcrdb/data/proteins.sqlite "CREATE INDEX IF NOT EXISTS idx_mcrdb_id ON proteins(mcrdb_id);
+  CREATE INDEX IF NOT EXISTS idx_src_protein_accession ON proteins(src_protein_accession);
+  CREATE INDEX IF NOT EXISTS idx_src_mcr_family ON proteins(src_mcr_family);
+  CREATE INDEX IF NOT EXISTS idx_src_mcr_subfamily ON proteins(src_mcr_subfamily);
+  CREATE INDEX IF NOT EXISTS idx_mcrdb_closest_family ON proteins(mcrdb_closest_family);
+  CREATE INDEX IF NOT EXISTS idx_mcrdb_closest_subfamily ON proteins(mcrdb_closest_subfamily);
+  CREATE INDEX IF NOT EXISTS idx_mcrdb_closest_pident ON proteins(mcrdb_closest_pident);
+  CREATE INDEX IF NOT EXISTS idx_mcrdb_closest_qcov ON proteins(mcrdb_closest_qcov);
+  CREATE INDEX IF NOT EXISTS idx_mcrdb_host_group ON proteins(mcrdb_host_group);
+  CREATE INDEX IF NOT EXISTS idx_mcrdb_host_common ON proteins(mcrdb_host_common);
+  CREATE INDEX IF NOT EXISTS idx_mcrdb_environment ON proteins(mcrdb_environment);
+  CREATE INDEX IF NOT EXISTS idx_mcrdb_collection_year ON proteins(mcrdb_collection_year);
+  CREATE INDEX IF NOT EXISTS idx_src_country ON proteins(src_country);"
 sqlite3 /srv/mcrdb/data/mmseqs_index.sqlite "PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE;"
 ```
 
@@ -58,11 +66,14 @@ front for TLS and a domain when going public.
 
 ## Notes
 
-- **DB path** is set by `MCRDB_DATA_DIR` (container: `/data`). Locally it
-  defaults to `public/data/api`, so `npm run dev` keeps working unchanged.
-- **API protection**: `API_KEY_REQUIRED=0` (compose default) serves a public
-  read-only API — required for the browser frontend to call its own `/api`
-  routes. Set `=1` + `API_KEYS=...` only if you also gate the frontend.
+- **DB path** is set by `MCRDB_DATA_DIR` (container: `/data`). Without it the
+  app falls back to `public/data/api`, which is empty in the repo — for local
+  `npm run dev` set `MCRDB_DATA_DIR=/path/to/data` in `.env` (see
+  `.env.example`).
+- **API protection**: `middleware.ts` restricts `/api/*` to same-origin browser
+  requests (the frontend calling its own API). `API_GUARD=0` disables the guard
+  entirely (local debugging only). `API_KEYS=key1,key2` lets trusted scripts
+  bypass it with an `x-api-key` header.
 - **Image size**: the SQLite files are excluded via `.dockerignore` and live on
   the volume, so the image stays small (no 8 GB of data baked in).
 - **Data updates**: re-run the rsync + index step, then `docker compose restart`

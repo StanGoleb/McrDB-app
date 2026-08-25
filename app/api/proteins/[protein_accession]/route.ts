@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getDb } from '@/lib/server/db'
+import { getDb, escapeLike } from '@/lib/server/db'
 
 function stripPidentQcov(row: any) {
   const { mcrdb_pident, mcrdb_qcov, ...rest } = row
@@ -24,10 +24,10 @@ export async function GET(_request: Request, context: any) {
          FROM proteins
          WHERE mcrdb_id = ?
             OR src_protein_accession = ?
-            OR mcrdb_source_protein_accessions LIKE ?
+            OR mcrdb_source_protein_accessions LIKE ? ESCAPE '\\'
          LIMIT 1`,
       )
-      .get(proteinAcc, proteinAcc, `%"${proteinAcc}"%`)
+      .get(proteinAcc, proteinAcc, `%"${escapeLike(proteinAcc)}"%`)
 
     if (!row) {
       return NextResponse.json({ error: 'protein not found' }, { status: 404 })

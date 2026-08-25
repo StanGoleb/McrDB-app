@@ -46,7 +46,7 @@ export default function FamilyUpset({ families = [], subfamilies = [] }: { famil
     if (famKey) p.set("family", famKey)
     if (subKey) p.set("subfamily", subKey)
     fetch(`/api/metadata/cooccurrence?${p.toString()}`, { cache: "no-store" })
-      .then((r) => r.json())
+      .then((r) => { if (!r.ok) throw new Error(`cooccurrence ${r.status}`); return r.json() })
       .then((d: UpsetData) => { if (mounted) setData(d?.families ? d : null) })
       .catch(() => { if (mounted) setData(null) })
       .finally(() => { if (mounted) setLoading(false) })

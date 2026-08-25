@@ -60,7 +60,12 @@ export async function saveTargetsToken(ts: string[]) {
   }
 }
 
+// Tokens are minted by randomUUID(); anything else is rejected before the
+// value is used to build a filesystem path.
+const TOKEN_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export async function loadTargetsToken(token: string) {
+  if (typeof token !== 'string' || !TOKEN_RE.test(token)) return null
   try {
     await ensureTempDir()
     const file = path.join(TEMP_DIR, `${token}.json`)

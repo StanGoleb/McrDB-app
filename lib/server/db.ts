@@ -39,9 +39,11 @@ export function getDb(name: DbName): any {
 
 // --- request parameter sanitisers -----------------------------------------
 
-export function clampPage(value: unknown): number {
+// Upper bound keeps page*pageSize inside SQLite's integer range; an offset past
+// the data just returns an empty page.
+export function clampPage(value: unknown, max = 1_000_000): number {
   const n = Number(value)
-  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1
+  return Number.isFinite(n) && n >= 1 ? Math.min(Math.floor(n), max) : 1
 }
 
 export function clampPageSize(value: unknown, def = 20, max = 200): number {
@@ -54,4 +56,10 @@ export function clampLimit(value: unknown, max = 100000): number | null {
   const n = Number(value)
   if (!Number.isFinite(n) || n <= 0) return null
   return Math.min(Math.floor(n), max)
+}
+
+// Escapes LIKE metacharacters in user input so a literal % or _ (accessions
+// contain underscores) matches itself. Use with: LIKE ? ESCAPE '\'
+export function escapeLike(value: string): string {
+  return value.replace(/([\\%_])/g, '\\$1')
 }
