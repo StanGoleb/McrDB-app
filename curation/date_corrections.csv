@@ -1,0 +1,18 @@
+# Curated collection-date corrections.
+#
+# Records whose NCBI BioSample collection_date is demonstrably wrong. The raw
+# value stays in src_collection_date (it is what NCBI holds); only the curated
+# mcrdb_collection_* columns are corrected, and every row here must carry
+# positive evidence for the replacement value - never a guess.
+#
+# Columns:
+#   assembly_accession  the assembly the record belongs to
+#   biosample           BioSample holding the wrong value (upstream source)
+#   raw_value           collection_date as deposited at NCBI
+#   corrected_iso       curated mcrdb_collection_date_iso
+#   corrected_year      curated mcrdb_collection_year
+#   corrected_precision curated mcrdb_collection_date_precision
+#   evidence            why the replacement is certain
+#
+assembly_accession,biosample,raw_value,corrected_iso,corrected_year,corrected_precision,evidence
+GCF_033839985.1,SAMN16261372,1905-07-07,2015,2015,year,"Excel serial-date artefact: spreadsheet serial 2015 renders as exactly 1905-07-07 (epoch 1899-12-30, incl. the 1900 leap-year bug), so the submitter typed the year 2015 into a date-formatted cell. Corroborated by the strain name 150912P3 (sampled 2015-09-12) and by mcr-1.1 being undescribed before 2015. Precision kept at 'year' because the evidence establishes the year only."

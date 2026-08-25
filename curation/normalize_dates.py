@@ -7,12 +7,32 @@ Returns (date_iso, year, precision) where:
 Raw value is always kept separately in the pipeline.
 """
 import re
+from datetime import date
 
 _MON = {m: i for i, m in enumerate(
     ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'], start=1)}
 
 def _y(s):
     return 1900 <= int(s) <= 2035   # plausible collection year guard (pre-2010 = review)
+
+# Excel writes dates as a day count from 1899-12-30 (the offset absorbs its
+# 1900-leap-year bug for every serial > 60). A bare year typed into a
+# date-formatted cell is therefore rendered as a date in 1905: serial 2015 ->
+# 1905-07-07. Every plausible year (1900-2035) lands between 1905-03 and 1905-07,
+# so a collection date in that window is not a real date - it is the year itself.
+_EXCEL_EPOCH = date(1899, 12, 30)
+
+def excel_serial_year(iso_day):
+    """If 'YYYY-MM-DD' is an Excel serial-date artefact, return the year the
+    submitter actually typed; otherwise None."""
+    m = re.fullmatch(r'(\d{4})-(\d{2})-(\d{2})', iso_day or '')
+    if not m:
+        return None
+    y, mo, d = int(m[1]), int(m[2]), int(m[3])
+    if y != 1905:
+        return None
+    serial = (date(y, mo, d) - _EXCEL_EPOCH).days
+    return serial if 1900 <= serial <= 2035 else None
 
 def normalize_collection_date(raw):
     if raw is None:
@@ -40,6 +60,10 @@ def normalize_collection_date(raw):
     # YYYY-MM-DD
     m = re.fullmatch(r'(\d{4})-(\d{2})-(\d{2})', s)
     if m and _y(m[1]):
+        # A 1905 date that is really a spreadsheet serial: recover the year.
+        serial_year = excel_serial_year(s)
+        if serial_year is not None:
+            return (str(serial_year), serial_year, 'year')
         return (s, int(m[1]), 'day')
     # YYYY-MM
     m = re.fullmatch(r'(\d{4})-(\d{2})', s)
