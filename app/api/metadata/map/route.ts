@@ -5,6 +5,18 @@ function parseList(value: string | null) {
   return value ? value.split(',').map((item) => item.trim()).filter(Boolean) : []
 }
 
+// NCBI BioSample lat_lon format: "40.7898553 N 73.9531696 W". Returns decimal
+// degrees or null when the text does not parse.
+const LAT_LON_RE = /^(\d+(?:\.\d+)?)\s*([NS])[,;\s]+(\d+(?:\.\d+)?)\s*([EW])$/i
+function parseLatLon(raw: string): { lat: number; lon: number } | null {
+  const m = LAT_LON_RE.exec(raw.trim())
+  if (!m) return null
+  const lat = Number(m[1]) * (m[2].toUpperCase() === 'S' ? -1 : 1)
+  const lon = Number(m[3]) * (m[4].toUpperCase() === 'W' ? -1 : 1)
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null
+  return { lat, lon }
+}
+
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url)
@@ -58,6 +70,56 @@ export async function GET(request: Request) {
       const placeholders = subfamilies.map(() => '?').join(',')
       where.push(`src_mcr_subfamily IN (${placeholders})`)
       params.push(...subfamilies)
+    }
+
+    // Timeline mode: per-country and per-point counts split by collection year,
+    // so the client can animate the spread ("what appears when"). Points come
+    // from the BioSample lat_lon coordinates where available.
+    if (url.searchParams.get('timeline')) {
+      // `where` starts with the two src_country conditions; the rest (if any)
+      // are the family/subfamily filters, shared with the points query below.
+      const famWhere = where.slice(2)
+      const famSql = famWhere.length ? ` AND ${famWhere.join(' AND ')}` : ''
+
+      const countryRows = db.prepare(
+        `SELECT src_country AS country, mcrdb_collection_year AS year, COUNT(*) AS n
+         FROM proteins
+         WHERE src_country IS NOT NULL AND TRIM(src_country) <> ''
+           AND mcrdb_collection_year IS NOT NULL${famSql}
+         GROUP BY src_country, year`
+      ).all(...params) as Array<{ country: string; year: number; n: number }>
+
+      const pointRows = db.prepare(
+        `SELECT src_lat_lon AS ll, mcrdb_collection_year AS year, COUNT(*) AS n
+         FROM proteins
+         WHERE src_lat_lon IS NOT NULL AND TRIM(src_lat_lon) <> ''
+           AND mcrdb_collection_year IS NOT NULL${famSql}
+         GROUP BY src_lat_lon, year`
+      ).all(...params) as Array<{ ll: string; year: number; n: number }>
+
+      // Parse + aggregate coordinates (rounded to ~1 km) per year.
+      const agg = new Map<string, { lat: number; lon: number; year: number; n: number }>()
+      for (const r of pointRows) {
+        const p = parseLatLon(String(r.ll))
+        if (!p) continue
+        const lat = Math.round(p.lat * 100) / 100
+        const lon = Math.round(p.lon * 100) / 100
+        const key = `${lat}|${lon}|${r.year}`
+        const prev = agg.get(key)
+        if (prev) prev.n += Number(r.n) || 0
+        else agg.set(key, { lat, lon, year: Number(r.year), n: Number(r.n) || 0 })
+      }
+      const points = Array.from(agg.values()).sort((a, b) => a.year - b.year)
+
+      const years = countryRows.map((r) => Number(r.year)).concat(points.map((p) => p.year))
+      const minYear = years.length ? Math.min(...years) : null
+      const maxYear = years.length ? Math.max(...years) : null
+
+      return NextResponse.json({
+        years: { min: minYear, max: maxYear },
+        countries: countryRows.map((r) => ({ country: String(r.country), year: Number(r.year), n: Number(r.n) || 0 })),
+        points,
+      })
     }
 
     // Richer per-country breakdown for tooltips: split each country's count by

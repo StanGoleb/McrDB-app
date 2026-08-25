@@ -1,17 +1,90 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { MapContainer, TileLayer, GeoJSON } from 'react-leaflet'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { MapContainer, TileLayer, GeoJSON, useMap } from 'react-leaflet'
 import type { Feature, FeatureCollection } from 'geojson'
 import L from 'leaflet'
 import chroma from 'chroma-js'
 import 'leaflet/dist/leaflet.css'
+
+export type TimelinePoint = { lat: number; lon: number; year: number; n: number }
 
 type MapProps = {
   counts: Record<string, number>
   breakdown?: Record<string, Record<string, number>>
   breakdownBy?: 'family' | 'subfamily'
   showBreakdown?: boolean
+  /** Fix the choropleth colour domain to this maximum (timeline mode), so the
+   * scale stays comparable while cumulative counts grow year by year. */
+  scaleMax?: number | null
+  /** Sample points (BioSample lat_lon) for the timeline; drawn up to `year`. */
+  points?: TimelinePoint[] | null
+  year?: number | null
+}
+
+const DOT_BASE: L.CircleMarkerOptions = { stroke: false, fillColor: '#e11d48', fillOpacity: 0.4, interactive: true }
+const DOT_NEW: L.CircleMarkerOptions = { stroke: true, color: '#ffffff', weight: 1, fillColor: '#e11d48', fillOpacity: 0.95, interactive: true }
+const dotRadius = (n: number) => Math.min(10, 3 + Math.sqrt(n))
+
+// Imperative dot layer: points are grouped into one LayerGroup per year, so a
+// year step only adds/removes whole batches (and restyles the two batches whose
+// "newest year" status changed) instead of re-rendering thousands of markers.
+function TimelineDots({ points, year }: { points: TimelinePoint[]; year: number }) {
+  const map = useMap()
+  const groupsRef = useRef<Map<number, L.LayerGroup>>(new Map())
+  const shownRef = useRef<Set<number>>(new Set())
+  const prevNewestRef = useRef<number | null>(null)
+
+  const byYear = useMemo(() => {
+    const m = new Map<number, TimelinePoint[]>()
+    for (const p of points) {
+      const list = m.get(p.year)
+      if (list) list.push(p)
+      else m.set(p.year, [p])
+    }
+    return m
+  }, [points])
+
+  // (Re)build the per-year groups when the point set changes.
+  useEffect(() => {
+    for (const g of groupsRef.current.values()) g.remove()
+    const groups = new Map<number, L.LayerGroup>()
+    for (const [y, pts] of byYear) {
+      const markers = pts.map((p) =>
+        L.circleMarker([p.lat, p.lon], { ...DOT_BASE, radius: dotRadius(p.n) })
+          .bindTooltip(`${y} · ${p.n.toLocaleString()} record${p.n === 1 ? '' : 's'}`, { className: 'leaflet-tooltip-own' })
+      )
+      groups.set(y, L.layerGroup(markers))
+    }
+    groupsRef.current = groups
+    shownRef.current = new Set()
+    prevNewestRef.current = null
+    return () => { for (const g of groups.values()) g.remove() }
+  }, [byYear, map])
+
+  // Show groups up to the selected year; highlight the newest visible batch.
+  useEffect(() => {
+    const groups = groupsRef.current
+    const shown = shownRef.current
+    let newest: number | null = null
+    for (const y of groups.keys()) if (y <= year && (newest == null || y > newest)) newest = y
+    for (const [y, g] of groups) {
+      const show = y <= year
+      if (show && !shown.has(y)) { g.addTo(map); shown.add(y) }
+      else if (!show && shown.has(y)) { g.remove(); shown.delete(y) }
+    }
+    const restyle = (y: number | null, opts: L.CircleMarkerOptions) => {
+      if (y == null) return
+      groups.get(y)?.eachLayer((l) => (l as L.CircleMarker).setStyle(opts))
+    }
+    if (prevNewestRef.current !== newest) {
+      restyle(prevNewestRef.current, DOT_BASE)
+      restyle(newest, DOT_NEW)
+      prevNewestRef.current = newest
+    }
+  }, [byYear, year, map])
+
+  return null
 }
 
 function getCountryKey(feature?: Feature): string | null {
@@ -19,7 +92,7 @@ function getCountryKey(feature?: Feature): string | null {
   return feature.properties.ADMIN ?? feature.properties.name ?? null
 }
 
-export default function Map({ counts, breakdown = {}, breakdownBy = 'family', showBreakdown = false }: MapProps) {
+export default function WorldMap({ counts, breakdown = {}, breakdownBy = 'family', showBreakdown = false, scaleMax = null, points = null, year = null }: MapProps) {
   const geoJsonRef = useRef<L.GeoJSON<any>>(null)
 
   // The country geometry is ~14 MB, so it is fetched from public/ at runtime
@@ -38,9 +111,11 @@ export default function Map({ counts, breakdown = {}, breakdownBy = 'family', sh
   const logValues = values.map(v => Math.log1p(v))
 
   const colorScale =
-    logValues.length > 0
-      ? chroma.scale(['#ffffcc', '#feb24c', '#f03b20']).domain([Math.min(...logValues), Math.max(...logValues)])
-      : chroma.scale(['#e0e0e0', '#e0e0e0']).domain([0, 1])
+    scaleMax != null && scaleMax > 0
+      ? chroma.scale(['#ffffcc', '#feb24c', '#f03b20']).domain([0, Math.log1p(scaleMax)])
+      : logValues.length > 0
+        ? chroma.scale(['#ffffcc', '#feb24c', '#f03b20']).domain([Math.min(...logValues), Math.max(...logValues)])
+        : chroma.scale(['#e0e0e0', '#e0e0e0']).domain([0, 1])
 
   const style = (feature?: Feature) => {
     const key = getCountryKey(feature)
@@ -107,9 +182,10 @@ export default function Map({ counts, breakdown = {}, breakdownBy = 'family', sh
 
   return (
     <div className="w-full max-w-5xl mx-auto">
-      <MapContainer center={[5, 20]} zoom={2} minZoom={2} maxZoom={8} style={{ height: 600, width: '100%' }}>
+      <MapContainer center={[5, 20]} zoom={2} minZoom={2} maxZoom={8} style={{ height: 600, width: '100%' }} preferCanvas>
         <TileLayer url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png" noWrap />
         <GeoJSON ref={geoJsonRef} data={countries} style={style} onEachFeature={onEachFeature} />
+        {points && year != null && <TimelineDots points={points} year={year} />}
       </MapContainer>
     </div>
   )
