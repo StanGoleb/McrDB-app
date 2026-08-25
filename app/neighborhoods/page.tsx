@@ -25,7 +25,7 @@ export default function NeighborhoodsIndex() {
         <p className="mt-1 text-sm text-muted-foreground">
           Recurring genetic contexts around mcr. Each mcr locus was reduced to the set of protein families flanking it
           within 5 kb (from an all-vs-all MMseqs2 clustering); contigs sharing that set form a type. The most common
-          types are listed below; a single mcr contig links to its own type from the genome view.
+          types are listed below; open a type to see its representative arrangement and every contig carrying it.
         </p>
         {data && (
           <p className="mt-1 text-xs text-muted-foreground">

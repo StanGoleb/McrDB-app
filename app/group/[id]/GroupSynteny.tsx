@@ -7,10 +7,7 @@ import Link from 'next/link'
 type Gene = { rel_start: number; rel_end: number; strand: number; cluster: string; product: string; is_mcr: number }
 type Variant = { contig: string; assembly: string; size: number; variantIdx: number; genes: Gene[] }
 
-const PALETTE = ['#2a78d6', '#1baf7a', '#eda100', '#eb6834', '#4a3aa7', '#008300', '#e87ba4', '#0891b2',
-  '#9333ea', '#65a30d', '#0d9488', '#c026d3', '#b45309', '#1d4ed8', '#15803d', '#be123c']
 const MCR_FILL = '#e11d48'
-const NEUTRAL = '#cbd5e1'
 
 const LABEL_W = 225
 const PLOT_W = 1400          // wide on purpose: scroll instead of squeezing
