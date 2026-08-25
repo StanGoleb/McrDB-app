@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getDb, clampPage, clampPageSize } from '@/lib/server/db'
 import { ALLOWED_SORT_COLUMNS } from '@/lib/server/targets'
-import { compileQuery, type Condition } from '@/lib/server/query'
+import { compileQuery, KNOWN_FIELDS, type Condition } from '@/lib/server/query'
 
 function stripPidentQcov(row: any) {
   const { mcrdb_pident, mcrdb_qcov, ...rest } = row
@@ -16,7 +16,13 @@ export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => ({}))
     const conditions: Condition[] = Array.isArray(body.conditions) ? body.conditions : []
-    const { sql: whereSql, params } = compileQuery(conditions)
+    const { sql: whereSql, params, unknownFields } = compileQuery(conditions)
+    if (unknownFields.length > 0) {
+      return NextResponse.json(
+        { error: `Unknown search field(s): ${[...new Set(unknownFields)].join(', ')}. Valid fields: ${[...KNOWN_FIELDS].join(', ')}.` },
+        { status: 400 },
+      )
+    }
 
     const db = getDb('proteins')
 

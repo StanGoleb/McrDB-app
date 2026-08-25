@@ -6,7 +6,10 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120
 
-const PROTEIN = /^[ACDEFGHIKLMNPQRSTVWYBXZJUO*]+$/i
+// Every letter is a legal amino-acid code (the 20 standard plus B/Z/X/J/U/O),
+// so a character class cannot tell DNA from protein — classify by composition:
+// a sequence that is almost entirely A/C/G/T/U/N is a nucleotide sequence.
+const NUC_FRACTION_LIMIT = 0.9
 
 export async function POST(request: Request) {
   try {
@@ -22,7 +25,11 @@ export async function POST(request: Request) {
 
     if (clean.length < 10) return NextResponse.json({ error: 'Please paste a protein sequence (at least 10 residues).' }, { status: 400 })
     if (clean.length > MAX_QUERY_LEN) return NextResponse.json({ error: `Sequence too long (${clean.length} aa; max ${MAX_QUERY_LEN}).` }, { status: 400 })
-    if (!PROTEIN.test(clean)) return NextResponse.json({ error: 'This does not look like a protein sequence (unexpected characters).' }, { status: 400 })
+    const residues = clean.replace(/\*/g, '')
+    const nucCount = (residues.match(/[ACGTUN]/g) || []).length
+    if (residues.length > 0 && nucCount / residues.length > NUC_FRACTION_LIMIT) {
+      return NextResponse.json({ error: 'This looks like a nucleotide (DNA/RNA) sequence. Please paste a protein (amino-acid) sequence.' }, { status: 400 })
+    }
 
     const hits = await searchProtein(clean.toUpperCase())
 

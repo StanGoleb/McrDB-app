@@ -125,8 +125,9 @@ export async function GET(request: Request) {
         const rows = db.prepare(sql).all(...params, pageSize, offset)
         const items = rows.map(stripPidentQcov)
         if (targets.length > DIRECT_LIMIT) {
-          const token = await saveTargetsToken(targets)
-          return NextResponse.json({ token, items, total })
+          // the targets came from tokenParam — hand the same token back instead
+          // of writing a fresh copy of the target list on every page
+          return NextResponse.json({ token: tokenParam, items, total })
         }
         return NextResponse.json({ items, total })
       }
@@ -216,11 +217,13 @@ export async function GET(request: Request) {
         return NextResponse.json({ items, total })
       }
 
-      const annotatedWhere: string[] = [annotatedLineage.sql, hostWhere.sql].filter(Boolean)
-      const annotatedParams: any[] = [...annotatedLineage.params, ...hostWhere.params]
+      // facet filters (host_group / environment / year range) apply to both
+      // halves of the union, same as in the annotated-only branch above
+      const annotatedWhere: string[] = [annotatedLineage.sql, hostWhere.sql, ...facet.where].filter(Boolean)
+      const annotatedParams: any[] = [...annotatedLineage.params, ...hostWhere.params, ...facet.params]
 
-      const closestWhere: string[] = [closestLineage.sql, hostWhere.sql].filter(Boolean)
-      const closestParams: any[] = [...closestLineage.params, ...hostWhere.params]
+      const closestWhere: string[] = [closestLineage.sql, hostWhere.sql, ...facet.where].filter(Boolean)
+      const closestParams: any[] = [...closestLineage.params, ...hostWhere.params, ...facet.params]
       if (!Number.isNaN(pidentMin) && pidentMin > 0) {
         closestWhere.push('mcrdb_closest_pident >= ?')
         closestParams.push(pidentMin)
@@ -319,7 +322,7 @@ export async function POST(request: Request) {
     // Optional host filter applied consistently to every target/token path.
     const hostClause = hosts.length > 0 ? ` AND mcrdb_host_common IN (${hosts.map(() => '?').join(',')})` : ''
 
-    let rowsOrdered: any[] = []
+    const rowsOrdered: any[] = []
 
     if (token) {
       const tlist = await loadTargetsToken(token)

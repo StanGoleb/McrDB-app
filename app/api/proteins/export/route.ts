@@ -56,6 +56,27 @@ function buildHostWhere(hosts: string[]) {
   }
 }
 
+// Faceted filters (host_group / environment / year range) — mirrors the
+// listing route so an export matches what the table shows.
+function buildFacetWhere(url: URL) {
+  const where: string[] = []
+  const params: any[] = []
+  const addIn = (param: string, col: string) => {
+    const raw = url.searchParams.get(param)
+    if (!raw) return
+    const vals = raw.split(',').map((s) => s.trim()).filter(Boolean)
+    if (vals.length === 1) { where.push(`${col} = ?`); params.push(vals[0]) }
+    else if (vals.length > 1) { where.push(`${col} IN (${vals.map(() => '?').join(',')})`); params.push(...vals) }
+  }
+  addIn('host_group', 'mcrdb_host_group')
+  addIn('environment', 'mcrdb_environment')
+  const ymin = Number(url.searchParams.get('year_min') || '')
+  const ymax = Number(url.searchParams.get('year_max') || '')
+  if (Number.isFinite(ymin) && ymin > 0) { where.push('mcrdb_collection_year >= ?'); params.push(ymin) }
+  if (Number.isFinite(ymax) && ymax > 0) { where.push('mcrdb_collection_year <= ?'); params.push(ymax) }
+  return { where, params }
+}
+
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url)
@@ -150,10 +171,11 @@ export async function GET(request: Request) {
       const annotatedLineage = buildLineageWhere('src_mcr', families, subfamilies)
       const closestLineage = buildLineageWhere('mcrdb_closest', families, subfamilies)
       const hostWhere = buildHostWhere(hosts)
+      const facet = buildFacetWhere(url)
 
       if (annotatedOnly) {
-        const where: string[] = [annotatedLineage.sql, hostWhere.sql].filter(Boolean)
-        const params: any[] = [...annotatedLineage.params, ...hostWhere.params]
+        const where: string[] = [annotatedLineage.sql, hostWhere.sql, ...facet.where].filter(Boolean)
+        const params: any[] = [...annotatedLineage.params, ...hostWhere.params, ...facet.params]
 
         if (!Number.isNaN(pidentMin) && pidentMin > 0) {
           where.push('mcrdb_closest_pident >= ?')
@@ -172,11 +194,11 @@ export async function GET(request: Request) {
           return rest
         })
       } else {
-        const annotatedWhere: string[] = [annotatedLineage.sql, hostWhere.sql].filter(Boolean)
-        const annotatedParams: any[] = [...annotatedLineage.params, ...hostWhere.params]
+        const annotatedWhere: string[] = [annotatedLineage.sql, hostWhere.sql, ...facet.where].filter(Boolean)
+        const annotatedParams: any[] = [...annotatedLineage.params, ...hostWhere.params, ...facet.params]
 
-        const closestWhere: string[] = [closestLineage.sql, hostWhere.sql].filter(Boolean)
-        const closestParams: any[] = [...closestLineage.params, ...hostWhere.params]
+        const closestWhere: string[] = [closestLineage.sql, hostWhere.sql, ...facet.where].filter(Boolean)
+        const closestParams: any[] = [...closestLineage.params, ...hostWhere.params, ...facet.params]
         if (!Number.isNaN(pidentMin) && pidentMin > 0) {
           closestWhere.push('mcrdb_closest_pident >= ?')
           closestParams.push(pidentMin)

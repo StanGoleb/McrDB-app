@@ -254,8 +254,12 @@ export default function TablePage() {
     const c: any[] = []
     if (f.families?.length) c.push({ field: 'family', op: 'in', value: f.families.join(','), closest: !annotated })
     if (f.subfamilies?.length) c.push({ field: 'subfamily', op: 'in', value: f.subfamilies.join(','), closest: !annotated })
+    if (f.hosts?.length) c.push({ field: 'host', op: 'in', value: f.hosts.join(',') })
     if (f.hostGroups?.length) c.push({ field: 'host_group', value: f.hostGroups.join(',') })
     if (f.environments?.length) c.push({ field: 'environment', value: f.environments.join(',') })
+    if (f.yearMin != null && f.yearMax != null) c.push({ field: 'year', op: 'range', value: String(f.yearMin), value2: String(f.yearMax) })
+    else if (f.yearMin != null) c.push({ field: 'year', op: 'gte', value: String(f.yearMin) })
+    else if (f.yearMax != null) c.push({ field: 'year', op: 'lte', value: String(f.yearMax) })
     if (f.similarityEnabled && !annotated) {
       if (f.pidentMin != null) c.push({ field: 'closest_pident', op: 'gte', value: String(f.pidentMin) })
       if (f.qcovMin != null) c.push({ field: 'closest_qcov', op: 'gte', value: String(f.qcovMin) })
@@ -571,7 +575,11 @@ export default function TablePage() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ conditions, idsOnly: true }),
       })
-      if (!r.ok) { showToast('error', 'Search failed'); return }
+      if (!r.ok) {
+        const d = await r.json().catch(() => null)
+        showToast('error', typeof d?.error === 'string' ? d.error : 'Search failed')
+        return
+      }
       const d = await r.json()
       const ids: string[] = Array.isArray(d.ids) ? d.ids : []
       setFilters((prev) => ({ ...prev, families: [], subfamilies: [] }))
