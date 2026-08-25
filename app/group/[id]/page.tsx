@@ -19,7 +19,7 @@ const NEUTRAL = '#cbd5e1'
 export default function GroupPage() {
   const params = useParams()
   const id = String(params?.id ?? '')
-  const [data, setData] = React.useState<{ variants: Variant[]; columns: Column[]; totalContigs: number } | null>(null)
+  const [data, setData] = React.useState<{ variants: Variant[]; columns: Column[]; totalContigs: number; hasClinker?: boolean } | null>(null)
   const [error, setError] = React.useState<string | null>(null)
 
   React.useEffect(() => {
@@ -53,6 +53,20 @@ export default function GroupPage() {
             {data.variants.length} distinct arrangement{data.variants.length === 1 ? '' : 's'} across{' '}
             {data.totalContigs.toLocaleString()} mcr contigs. All variants share most of their flanking genes (grouped by
             sequence orthologues, not annotation text); the differences between rows are the point.
+            {data.hasClinker && (
+              <>
+                {' '}
+                <a
+                  href={`/api/clinker/${id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  Open the interactive clinker alignment ↗
+                </a>{' '}
+                for the sequence-level comparison of this group&apos;s representative loci.
+              </>
+            )}
           </p>
         )}
       </div>

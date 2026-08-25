@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server'
+import fs from 'node:fs'
+import path from 'node:path'
 import { getDb } from '@/lib/server/db'
 
 export const runtime = 'nodejs'
@@ -56,7 +58,10 @@ export async function GET(_request: Request, context: any) {
       .map(({ cluster, label, median, isMcr }) => ({ cluster, label, median, isMcr }))
 
     const totalContigs = variants.reduce((s, v) => s + v.size, 0)
-    return NextResponse.json({ groupId: id, variants, columns, totalContigs })
+    // Whether a rendered clinker comparison figure exists for this group (same
+    // location the /api/clinker/[group] route serves from).
+    const hasClinker = fs.existsSync(path.join(process.env.MCRDB_DATA_DIR || '/data', 'clinker_groups', `g${id}.html`))
+    return NextResponse.json({ groupId: id, variants, columns, totalContigs, hasClinker })
   } catch (err: any) {
     return NextResponse.json({ error: String(err?.message || err) }, { status: 500 })
   }

@@ -430,15 +430,27 @@ function GeneMap({ hits, mge, tncomp, contigLength, neighborhood }: { hits: Cont
         <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[11px]">
           <span className="inline-block size-3 rounded-[2px] border border-dashed border-emerald-500/60 bg-emerald-400/30" />
           <span className="text-muted-foreground">Green band: the mcr gene neighbourhood (5 kb)</span>
-          {neighborhood.groupId != null ? (
-            <Link href={`/group/${neighborhood.groupId}`} className="ml-auto font-medium text-primary underline-offset-4 hover:underline">
-              Compare similar neighbourhoods →
+          <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
+            {neighborhood.groupId != null && (
+              <Link href={`/group/${neighborhood.groupId}`} className="font-medium text-primary underline-offset-4 hover:underline">
+                Compare similar neighbourhoods →
+              </Link>
+            )}
+            <Link href={`/similar/${encodeURIComponent(neighborhood.key)}`} className="font-medium text-primary underline-offset-4 hover:underline">
+              Find contigs with a similar context →
             </Link>
-          ) : (
-            <Link href={`/similar/${encodeURIComponent(neighborhood.key)}`} className="ml-auto font-medium text-primary underline-offset-4 hover:underline">
-              Find similar neighbourhoods →
-            </Link>
-          )}
+            {neighborhood.groupId != null && neighborhood.hasClinker && (
+              <a
+                href={`/api/clinker/${neighborhood.groupId}`}
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium text-primary underline-offset-4 hover:underline"
+                title="Sequence-level alignment of this group's representative loci (opens in a new tab)"
+              >
+                clinker alignment ↗
+              </a>
+            )}
+          </span>
         </div>
       )}
 
