@@ -7,7 +7,6 @@
 @import "tailwindcss" source(none);
 @source "./";
 @source "../components";
-@import "@heroui/styles";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));

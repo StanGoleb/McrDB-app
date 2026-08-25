@@ -8,7 +8,6 @@ import chroma from 'chroma-js'
 import 'leaflet/dist/leaflet.css'
 
 import countriesData from '@/public/data/countries.json'
-import { COUNTRY_NAME_MAP } from '@/lib/api/countryNameMap'
 
 type MapProps = {
   counts: Record<string, number>

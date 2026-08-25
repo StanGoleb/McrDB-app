@@ -31,9 +31,6 @@ type CollectionEntry = {
 }
 
 export default function TablePage() {
-  // Read initial query params on the client to avoid using `useSearchParams` in build-time prerender.
-  const initialFamilies: string[] = []
-  const initialSubfamilies: string[] = []
   const [mapOpen, setMapOpen] = useState(false)
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(true)
@@ -41,7 +38,7 @@ export default function TablePage() {
   const [total, setTotal] = useState(0)
   const [pageIndex, setPageIndex] = useState(0)
   const [pageSize, setPageSize] = useState(20)
-  const [filters, setFilters] = useState<{ families?: string[]; subfamilies?: string[]; hosts?: string[]; hostGroups?: string[]; environments?: string[]; yearMin?: number | null; yearMax?: number | null; pidentMin?: number; qcovMin?: number; annotatedOnly?: boolean; similarityEnabled?: boolean }>({ families: initialFamilies, subfamilies: initialSubfamilies, hosts: [], hostGroups: [], environments: [], yearMin: null, yearMax: null, pidentMin: 90, qcovMin: 95, annotatedOnly: true, similarityEnabled: false })
+  const [filters, setFilters] = useState<{ families?: string[]; subfamilies?: string[]; hosts?: string[]; hostGroups?: string[]; environments?: string[]; yearMin?: number | null; yearMax?: number | null; pidentMin?: number; qcovMin?: number; annotatedOnly?: boolean; similarityEnabled?: boolean }>({ families: [], subfamilies: [], hosts: [], hostGroups: [], environments: [], yearMin: null, yearMax: null, pidentMin: 90, qcovMin: 95, annotatedOnly: true, similarityEnabled: false })
   const [selectedColumns, setSelectedColumns] = useState<string[]>([])
   const [sorting, setSorting] = useState<any[]>([])
   const [targetsSnapshot, setTargetsSnapshot] = useState<string[] | null>(null)
