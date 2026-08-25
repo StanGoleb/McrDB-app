@@ -2,7 +2,9 @@
 
 import * as React from 'react'
 import Link from 'next/link'
+import { ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -21,67 +23,140 @@ type Item = {
 type Payload = {
   items: Item[]
   total: number
-  page: number
-  pageSize: number
   familyFacet: Array<{ family: string; types: number }>
   totalTypes: number
   totalLoci: number
 }
 
-type SortBy = 'size' | 'type_id' | 'families'
+// Keys the API accepts for ?sortBy=. Must match SORT_SQL in the route.
+type SortKey = 'type_id' | 'size' | 'families'
+type SortDir = 'asc' | 'desc'
+
+const PAGE_SIZE_OPTIONS = [10, 20, 50, 100]
+
+function SortableHead({
+  label,
+  sortKey,
+  sortBy,
+  sortDir,
+  onSort,
+  className,
+}: {
+  label: string
+  sortKey: SortKey
+  sortBy: SortKey
+  sortDir: SortDir
+  onSort: (key: SortKey) => void
+  className?: string
+}) {
+  const active = sortBy === sortKey
+  return (
+    <TableHead className={className}>
+      <button
+        type="button"
+        className="flex items-center gap-2 hover:text-foreground"
+        onClick={() => onSort(sortKey)}
+        aria-sort={active ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+      >
+        {label}
+        {active ? (
+          sortDir === 'asc' ? <ChevronUp className="size-3.5 shrink-0 text-foreground/70" /> : <ChevronDown className="size-3.5 shrink-0 text-foreground/70" />
+        ) : (
+          <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground/40" />
+        )}
+      </button>
+    </TableHead>
+  )
+}
 
 export default function NeighborhoodsIndex() {
   const [data, setData] = React.useState<Payload | null>(null)
-  const [error, setError] = React.useState<string | null>(null)
+  const [items, setItems] = React.useState<Item[]>([])
+  const [total, setTotal] = React.useState(0)
   const [loading, setLoading] = React.useState(true)
+  const [error, setError] = React.useState<string | null>(null)
 
-  // filters
-  const [qInput, setQInput] = React.useState('')
-  const [q, setQ] = React.useState('') // debounced
+  const [query, setQuery] = React.useState('')
+  const [debouncedQuery, setDebouncedQuery] = React.useState('')
   const [families, setFamilies] = React.useState<string[]>([])
   const [crossFamily, setCrossFamily] = React.useState(false)
   const [includeSingletons, setIncludeSingletons] = React.useState(false)
-  const [sortBy, setSortBy] = React.useState<SortBy>('size')
-  const [sortDir, setSortDir] = React.useState<'asc' | 'desc'>('desc')
-  const [page, setPage] = React.useState(1)
+  const [pageIndex, setPageIndex] = React.useState(0)
+  const [pageSize, setPageSize] = React.useState(20)
+  const [sortBy, setSortBy] = React.useState<SortKey>('size')
+  const [sortDir, setSortDir] = React.useState<SortDir>('desc')
 
-  // debounce the free-text search
+  // Debounce the flanking-gene search so we don't refetch on every keystroke.
   React.useEffect(() => {
-    const t = setTimeout(() => { setQ(qInput.trim()); setPage(1) }, 300)
+    const t = setTimeout(() => {
+      setDebouncedQuery((prev) => {
+        if (prev !== query) setPageIndex(0)
+        return query
+      })
+    }, 300)
     return () => clearTimeout(t)
-  }, [qInput])
+  }, [query])
+
+  // Click a header: same column toggles asc/desc, a new column starts ascending.
+  function toggleSort(key: SortKey) {
+    if (key === sortBy) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
+    } else {
+      setSortBy(key)
+      setSortDir('asc')
+    }
+    setPageIndex(0)
+  }
 
   React.useEffect(() => {
     const controller = new AbortController()
-    setLoading(true)
-    const p = new URLSearchParams()
-    if (q) p.set('q', q)
-    if (families.length) p.set('family', families.join(','))
-    if (crossFamily) p.set('crossFamily', '1')
-    if (includeSingletons) p.set('minSize', '1')
-    p.set('sortBy', sortBy)
-    p.set('sortDir', sortDir)
-    p.set('page', String(page))
-    fetch(`/api/neighborhoods?${p.toString()}`, { cache: 'no-store', signal: controller.signal })
-      .then((r) => { if (!r.ok) throw new Error(`request failed (${r.status})`); return r.json() })
-      .then((d) => { if (!controller.signal.aborted) { if (d?.error) setError(String(d.error)); else { setError(null); setData(d) } } })
-      .catch((e) => { if (!controller.signal.aborted) setError(String(e?.message || e)) })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    const { signal } = controller
+
+    ;(async () => {
+      try {
+        setLoading(true)
+        setError(null)
+
+        const params = new URLSearchParams()
+        params.set('page', String(pageIndex + 1))
+        params.set('pageSize', String(pageSize))
+        params.set('sortBy', sortBy)
+        params.set('sortDir', sortDir)
+        if (debouncedQuery) params.set('q', debouncedQuery)
+        if (families.length) params.set('family', families.join(','))
+        if (crossFamily) params.set('crossFamily', '1')
+        if (includeSingletons) params.set('minSize', '1')
+
+        const response = await fetch(`/api/neighborhoods?${params.toString()}`, { signal, cache: 'no-store' })
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+
+        const payload = await response.json()
+        if (signal.aborted) return
+
+        setData(payload)
+        setItems(Array.isArray(payload.items) ? payload.items : [])
+        setTotal(Number(payload.total ?? 0))
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return
+        setError('Unable to load neighbourhood types.')
+        setItems([])
+        setTotal(0)
+      } finally {
+        if (!signal.aborted) setLoading(false)
+      }
+    })()
+
     return () => controller.abort()
-  }, [q, families, crossFamily, includeSingletons, sortBy, sortDir, page])
+  }, [pageIndex, pageSize, sortBy, sortDir, debouncedQuery, families, crossFamily, includeSingletons])
 
-  const toggleSort = (col: SortBy) => {
-    if (sortBy === col) setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))
-    else { setSortBy(col); setSortDir('desc') }
-    setPage(1)
-  }
-  const arrow = (col: SortBy) => (sortBy === col ? (sortDir === 'desc' ? ' ▼' : ' ▲') : '')
-
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
+  const pageCount = Math.max(1, Math.ceil(total / pageSize))
+  const canPrevious = pageIndex > 0
+  const canNext = pageIndex < pageCount - 1
   const facet = data?.familyFacet ?? []
+  const anyFilter = query || families.length > 0 || crossFamily || includeSingletons
 
   return (
-    <main className="w-full mx-auto max-w-6xl px-4 py-6 space-y-4">
+    <main className="w-full mx-auto max-w-6xl px-4 py-4 space-y-4">
       <div>
         <h1 className="text-2xl font-bold">Gene neighbourhood types</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -96,19 +171,24 @@ export default function NeighborhoodsIndex() {
         )}
       </div>
 
-      {/* controls */}
-      <div className="flex flex-wrap items-center gap-2">
+      {error && (
+        <div className="rounded border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-700 dark:text-rose-300">
+          {error}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2 rounded border bg-card p-2 text-sm">
         <input
-          value={qInput}
-          onChange={(e) => setQInput(e.target.value)}
-          placeholder="Search flanking genes (e.g. IS6, wbuC, phosphoethanolamine)…"
-          className="h-8 w-80 max-w-full rounded border bg-background px-2 text-sm outline-none focus:ring-1 focus:ring-ring"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search flanking genes (e.g. IS6, wbuC)…"
+          className="h-8 min-w-[220px] rounded border bg-background px-2 text-sm"
         />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="text-xs px-2 py-1">
-              {families.length ? `Families: ${families.join(', ')}` : 'All families'}
-            </Button>
+            <button type="button" className="h-8 rounded border bg-background px-2 text-sm hover:bg-muted max-w-[260px] truncate">
+              {families.length ? `Families: ${families.join(', ')}` : 'Families: all'}
+            </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
             {facet.map((f) => (
@@ -117,7 +197,7 @@ export default function NeighborhoodsIndex() {
                 checked={families.includes(f.family)}
                 onCheckedChange={(on) => {
                   setFamilies((prev) => (on ? [...prev, f.family] : prev.filter((x) => x !== f.family)))
-                  setPage(1)
+                  setPageIndex(0)
                 }}
               >
                 {f.family} <span className="ml-1 text-muted-foreground">({f.types.toLocaleString()})</span>
@@ -125,78 +205,110 @@ export default function NeighborhoodsIndex() {
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-        <label className="flex cursor-pointer items-center gap-1.5 text-xs">
-          <input type="checkbox" className="accent-primary size-3.5" checked={crossFamily} onChange={(e) => { setCrossFamily(e.target.checked); setPage(1) }} />
+        <label className="flex h-8 cursor-pointer items-center gap-1.5 rounded border bg-background px-2 text-sm">
+          <input type="checkbox" className="accent-primary size-3.5" checked={crossFamily} onChange={(e) => { setCrossFamily(e.target.checked); setPageIndex(0) }} />
           cross-family only
         </label>
-        <label className="flex cursor-pointer items-center gap-1.5 text-xs">
-          <input type="checkbox" className="accent-primary size-3.5" checked={includeSingletons} onChange={(e) => { setIncludeSingletons(e.target.checked); setPage(1) }} />
+        <label className="flex h-8 cursor-pointer items-center gap-1.5 rounded border bg-background px-2 text-sm">
+          <input type="checkbox" className="accent-primary size-3.5" checked={includeSingletons} onChange={(e) => { setIncludeSingletons(e.target.checked); setPageIndex(0) }} />
           include singletons
         </label>
-        {data && (
-          <span className="ml-auto text-xs text-muted-foreground">
-            {data.total.toLocaleString()} matching type{data.total === 1 ? '' : 's'}
-          </span>
+        {anyFilter && (
+          <button
+            type="button"
+            onClick={() => { setQuery(''); setFamilies([]); setCrossFamily(false); setIncludeSingletons(false); setPageIndex(0) }}
+            className="h-8 rounded border bg-background px-3 text-sm hover:bg-muted"
+          >
+            Clear
+          </button>
         )}
+        <span className="ml-auto text-xs text-muted-foreground tabular-nums">{total.toLocaleString()} types</span>
       </div>
 
-      {error && <div className="rounded border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-700 dark:text-rose-300">{error}</div>}
-      {!data && !error && <p className="text-sm text-muted-foreground">Loading…</p>}
+      <div className="bg-card rounded border border-primary/20 p-3 overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <SortableHead label="type" sortKey="type_id" sortBy={sortBy} sortDir={sortDir} onSort={toggleSort} />
+              <SortableHead label="contigs" sortKey="size" sortBy={sortBy} sortDir={sortDir} onSort={toggleSort} />
+              <SortableHead label="families" sortKey="families" sortBy={sortBy} sortDir={sortDir} onSort={toggleSort} />
+              <TableHead>flanking genes</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
+                  Loading neighbourhood types…
+                </TableCell>
+              </TableRow>
+            ) : items.length > 0 ? (
+              items.map((t) => (
+                <TableRow key={t.type_id} className="align-top">
+                  <TableCell>
+                    <Link className="text-primary underline-offset-4 hover:underline" href={`/neighborhoods/${t.type_id}`}>#{t.type_id}</Link>
+                  </TableCell>
+                  <TableCell className="tabular-nums">{t.size.toLocaleString()}</TableCell>
+                  <TableCell>
+                    <span className="flex flex-wrap gap-1">
+                      {Object.entries(t.families).sort((a, b) => b[1] - a[1]).map(([f, n]) => (
+                        <span
+                          key={f}
+                          className={`rounded border px-1.5 py-0.5 text-[11px] ${t.n_families > 1 ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'text-muted-foreground'}`}
+                        >
+                          {f}{n > 1 ? ` ×${n}` : ''}
+                        </span>
+                      ))}
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    {t.top_products || <span className="italic">no annotated flanks</span>}
+                  </TableCell>
+                </TableRow>
+              ))
+            ) : (
+              <TableRow>
+                <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
+                  No types match the current filters.
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
 
-      {data && (
-        <>
-          <div className={`overflow-x-auto rounded-lg border ${loading ? 'opacity-60' : ''}`}>
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-left">
-                <tr>
-                  <th className="px-3 py-2 font-medium">
-                    <button className="hover:underline" onClick={() => toggleSort('type_id')}>Type{arrow('type_id')}</button>
-                  </th>
-                  <th className="px-3 py-2 font-medium text-right">
-                    <button className="hover:underline" onClick={() => toggleSort('size')}>Contigs{arrow('size')}</button>
-                  </th>
-                  <th className="px-3 py-2 font-medium">
-                    <button className="hover:underline" onClick={() => toggleSort('families')}>Families{arrow('families')}</button>
-                  </th>
-                  <th className="px-3 py-2 font-medium">Flanking genes</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((t) => (
-                  <tr key={t.type_id} className="border-t align-top">
-                    <td className="px-3 py-1.5">
-                      <Link className="text-primary underline-offset-4 hover:underline font-medium" href={`/neighborhoods/${t.type_id}`}>#{t.type_id}</Link>
-                    </td>
-                    <td className="px-3 py-1.5 text-right tabular-nums">{t.size.toLocaleString()}</td>
-                    <td className="px-3 py-1.5">
-                      <span className="flex flex-wrap gap-1">
-                        {Object.entries(t.families).sort((a, b) => b[1] - a[1]).map(([f, n]) => (
-                          <span
-                            key={f}
-                            className={`rounded border px-1.5 py-0.5 text-[11px] ${t.n_families > 1 ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'text-muted-foreground'}`}
-                          >
-                            {f}{n > 1 ? ` ×${n}` : ''}
-                          </span>
-                        ))}
-                      </span>
-                    </td>
-                    <td className="px-3 py-1.5 text-xs text-muted-foreground">{t.top_products || <span className="italic">no annotated flanks</span>}</td>
-                  </tr>
-                ))}
-                {data.items.length === 0 && (
-                  <tr><td colSpan={4} className="px-3 py-6 text-center text-sm text-muted-foreground">No types match the current filters.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+      <div className="flex items-center justify-end space-x-3 py-2">
+        <div className="text-muted-foreground flex-1 text-sm">
+          Page {pageIndex + 1} of {pageCount} ({total.toLocaleString()} rows total)
+        </div>
 
-          <div className="flex items-center gap-3 text-sm">
-            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>← Prev</Button>
-            <span className="text-xs text-muted-foreground">page {page} of {totalPages.toLocaleString()}</span>
-            <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>Next →</Button>
-          </div>
-        </>
-      )}
+        <div className="flex items-center gap-2 text-sm">
+          <span className="text-muted-foreground">Rows per page</span>
+          <select
+            className="h-8 rounded border bg-background px-2 text-sm"
+            value={pageSize}
+            onChange={(e) => {
+              setPageIndex(0)
+              setPageSize(Number(e.target.value))
+            }}
+          >
+            {PAGE_SIZE_OPTIONS.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="space-x-2">
+          <Button variant="outline" size="sm" className="dark:bg-slate-700 dark:text-slate-200" onClick={() => setPageIndex(Math.max(0, pageIndex - 1))} disabled={!canPrevious}>
+            Previous
+          </Button>
+          <Button variant="outline" size="sm" className="dark:bg-slate-700 dark:text-slate-200" onClick={() => setPageIndex(Math.min(pageCount - 1, pageIndex + 1))} disabled={!canNext}>
+            Next
+          </Button>
+        </div>
+      </div>
     </main>
   )
 }

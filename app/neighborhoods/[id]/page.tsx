@@ -3,9 +3,10 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
+import { ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react'
 import BackLink from '@/app/components/BackLink'
 import NeighborhoodSynteny from './NeighborhoodSynteny'
-import { Button } from '@/components/ui/button'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -18,10 +19,44 @@ type TypeInfo = { type_id: number; size: number; families: Record<string, number
 type Gene = { start: number; end: number; strand: number; cluster: string; product: string; is_mcr: number }
 type Synteny = { tracks: Array<{ contig: string; assembly: string; genes: Gene[] }>; clusterIndex: Record<string, number> }
 
-type SortCol = 'assembly' | 'contig' | 'mcr'
+type SortKey = 'assembly' | 'contig' | 'mcr'
+type SortDir = 'asc' | 'desc'
 
 function mcrLabel(m: Member): string {
   return m.mcr_subfamily || m.mcr_family || m.closest_subfamily || '-'
+}
+
+function SortableHead({
+  label,
+  sortKey,
+  sortBy,
+  sortDir,
+  onSort,
+}: {
+  label: string
+  sortKey: SortKey
+  sortBy: SortKey
+  sortDir: SortDir
+  onSort: (key: SortKey) => void
+}) {
+  const active = sortBy === sortKey
+  return (
+    <TableHead>
+      <button
+        type="button"
+        className="flex items-center gap-2 hover:text-foreground"
+        onClick={() => onSort(sortKey)}
+        aria-sort={active ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+      >
+        {label}
+        {active ? (
+          sortDir === 'asc' ? <ChevronUp className="size-3.5 shrink-0 text-foreground/70" /> : <ChevronDown className="size-3.5 shrink-0 text-foreground/70" />
+        ) : (
+          <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground/40" />
+        )}
+      </button>
+    </TableHead>
+  )
 }
 
 export default function NeighborhoodPage() {
@@ -33,8 +68,8 @@ export default function NeighborhoodPage() {
   // member-table controls
   const [filter, setFilter] = React.useState('')
   const [famSel, setFamSel] = React.useState<string[]>([])
-  const [sortCol, setSortCol] = React.useState<SortCol>('assembly')
-  const [sortDir, setSortDir] = React.useState<'asc' | 'desc'>('asc')
+  const [sortBy, setSortBy] = React.useState<SortKey>('assembly')
+  const [sortDir, setSortDir] = React.useState<SortDir>('asc')
 
   React.useEffect(() => {
     let alive = true
@@ -57,15 +92,21 @@ export default function NeighborhoodPage() {
     if (f) rows = rows.filter((m) => m.assembly_id.toLowerCase().includes(f) || m.contig_id.toLowerCase().includes(f))
     if (famSel.length) rows = rows.filter((m) => famSel.includes(mcrLabel(m)))
     const dir = sortDir === 'asc' ? 1 : -1
-    const key = (m: Member) => (sortCol === 'assembly' ? m.assembly_id : sortCol === 'contig' ? m.contig_id : mcrLabel(m))
+    const key = (m: Member) => (sortBy === 'assembly' ? m.assembly_id : sortBy === 'contig' ? m.contig_id : mcrLabel(m))
     return [...rows].sort((a, b) => dir * key(a).localeCompare(key(b)))
-  }, [data, filter, famSel, sortCol, sortDir])
+  }, [data, filter, famSel, sortBy, sortDir])
 
-  const toggleSort = (col: SortCol) => {
-    if (sortCol === col) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
-    else { setSortCol(col); setSortDir('asc') }
+  // Click a header: same column toggles asc/desc, a new column starts ascending.
+  function toggleSort(key: SortKey) {
+    if (key === sortBy) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
+    } else {
+      setSortBy(key)
+      setSortDir('asc')
+    }
   }
-  const arrow = (col: SortCol) => (sortCol === col ? (sortDir === 'asc' ? ' ▲' : ' ▼') : '')
+
+  const anyFilter = filter || famSel.length > 0
 
   return (
     <main className="w-full mx-auto max-w-4xl px-4 py-6 space-y-4">
@@ -103,70 +144,85 @@ export default function NeighborhoodPage() {
             </div>
           )}
 
-          <div className="rounded-lg border">
-            <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
-              <h2 className="text-sm font-semibold">All occurrences ({data.type.size.toLocaleString()} contigs)</h2>
-              <span className="ml-auto flex flex-wrap items-center gap-2">
-                <input
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                  placeholder="Filter assembly / contig…"
-                  className="h-7 w-56 max-w-full rounded border bg-background px-2 text-xs outline-none focus:ring-1 focus:ring-ring"
-                />
-                {memberFamilies.length > 1 && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="sm" className="h-7 text-xs px-2">
-                        {famSel.length ? `mcr: ${famSel.join(', ')}` : 'All mcr'}
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="max-h-72 overflow-y-auto">
-                      {memberFamilies.map((f) => (
-                        <DropdownMenuCheckboxItem
-                          key={f}
-                          checked={famSel.includes(f)}
-                          onCheckedChange={(on) => setFamSel((prev) => (on ? [...prev, f] : prev.filter((x) => x !== f)))}
-                        >
-                          {f}
-                        </DropdownMenuCheckboxItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
+          <div className="space-y-2">
+            <h2 className="text-sm font-semibold">All occurrences ({data.type.size.toLocaleString()} contigs)</h2>
+
+            <div className="flex flex-wrap items-center gap-2 rounded border bg-card p-2 text-sm">
+              <input
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                placeholder="Search assembly / contig…"
+                className="h-8 min-w-[220px] rounded border bg-background px-2 text-sm"
+              />
+              {memberFamilies.length > 1 && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button type="button" className="h-8 rounded border bg-background px-2 text-sm hover:bg-muted max-w-[260px] truncate">
+                      {famSel.length ? `mcr: ${famSel.join(', ')}` : 'mcr: all'}
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="max-h-72 overflow-y-auto">
+                    {memberFamilies.map((f) => (
+                      <DropdownMenuCheckboxItem
+                        key={f}
+                        checked={famSel.includes(f)}
+                        onCheckedChange={(on) => setFamSel((prev) => (on ? [...prev, f] : prev.filter((x) => x !== f)))}
+                      >
+                        {f}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+              {anyFilter && (
+                <button
+                  type="button"
+                  onClick={() => { setFilter(''); setFamSel([]) }}
+                  className="h-8 rounded border bg-background px-3 text-sm hover:bg-muted"
+                >
+                  Clear
+                </button>
+              )}
+              <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+                {visible.length.toLocaleString()} of {data.members.length.toLocaleString()} contigs
               </span>
             </div>
-            {(filter || famSel.length > 0) && (
-              <p className="px-3 pt-1 text-xs text-muted-foreground">{visible.length.toLocaleString()} of {data.members.length.toLocaleString()} shown</p>
-            )}
+
             {data.members.length < data.type.size && (
-              <p className="px-3 pt-1 text-xs text-muted-foreground">Listing the first {data.members.length.toLocaleString()} contigs of {data.type.size.toLocaleString()}.</p>
+              <p className="text-xs text-muted-foreground">Listing the first {data.members.length.toLocaleString()} contigs of {data.type.size.toLocaleString()}.</p>
             )}
-            <div className="mt-2 overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/50 text-left">
-                  <tr>
-                    <th className="px-3 py-2 font-medium"><button className="hover:underline" onClick={() => toggleSort('assembly')}>Assembly{arrow('assembly')}</button></th>
-                    <th className="px-3 py-2 font-medium"><button className="hover:underline" onClick={() => toggleSort('contig')}>Contig{arrow('contig')}</button></th>
-                    <th className="px-3 py-2 font-medium"><button className="hover:underline" onClick={() => toggleSort('mcr')}>mcr{arrow('mcr')}</button></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((m) => (
-                    <tr key={`${m.assembly_id}/${m.contig_id}`} className="border-t">
-                      <td className="px-3 py-1.5">
-                        <Link className="text-primary underline-offset-4 hover:underline font-mono text-xs" href={`/genomes/${encodeURIComponent(m.assembly_id)}`}>
-                          {m.assembly_id}
-                        </Link>
-                      </td>
-                      <td className="px-3 py-1.5 font-mono text-xs">{m.contig_id}</td>
-                      <td className="px-3 py-1.5">{mcrLabel(m)}</td>
-                    </tr>
-                  ))}
-                  {visible.length === 0 && (
-                    <tr><td colSpan={3} className="px-3 py-6 text-center text-sm text-muted-foreground">No contigs match the filter.</td></tr>
+
+            <div className="bg-card rounded border border-primary/20 p-3 overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <SortableHead label="assembly" sortKey="assembly" sortBy={sortBy} sortDir={sortDir} onSort={toggleSort} />
+                    <SortableHead label="contig" sortKey="contig" sortBy={sortBy} sortDir={sortDir} onSort={toggleSort} />
+                    <SortableHead label="mcr" sortKey="mcr" sortBy={sortBy} sortDir={sortDir} onSort={toggleSort} />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {visible.length > 0 ? (
+                    visible.map((m) => (
+                      <TableRow key={`${m.assembly_id}/${m.contig_id}`}>
+                        <TableCell>
+                          <Link className="text-primary underline-offset-4 hover:underline font-mono text-xs" href={`/genomes/${encodeURIComponent(m.assembly_id)}`}>
+                            {m.assembly_id}
+                          </Link>
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">{m.contig_id}</TableCell>
+                        <TableCell>{mcrLabel(m)}</TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={3} className="h-24 text-center text-muted-foreground">
+                        No contigs match the filter.
+                      </TableCell>
+                    </TableRow>
                   )}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
         </>
