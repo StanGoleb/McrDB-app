@@ -28,7 +28,7 @@ export default function Home() {
         <p className="mt-6 text-sm text-muted-foreground">
           Gene neighbourhoods around mcr were grouped by flanking-gene content into recurring context types.{" "}
           <Link href="/neighborhoods" className="text-primary underline-offset-4 hover:underline">
-            Browse the neighbourhood types
+            Browse the neighbourhood groups
           </Link>{" "}
           to see how common each context is and which contigs share it.
         </p>

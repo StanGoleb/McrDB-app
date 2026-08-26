@@ -4,20 +4,29 @@ import { getDb, clampPage, clampPageSize, escapeLike } from '@/lib/server/db'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-// Browse the recurring gene-neighbourhood types with server-side filtering:
-//   q=...            substring search in the flanking-gene products
-//   family=a,b       only types whose family breakdown includes one of these
-//   crossFamily=1    only types spanning more than one mcr family
-//   minSize=N        minimum contig count (default 2 = hide singletons)
-//   sortBy/sortDir   size | type_id | families (count of families)
+// Browse the gene-neighbourhood SIMILARITY GROUPS produced by the sequence
+// clustering (pipeline stages 23 / 23b): flanking proteins clustered by
+// sequence into orthologue groups, loci reduced to distinct arrangements, and
+// arrangements grouped by shared orthologue content.
+//
+// This deliberately does NOT read `neighborhood_types`. That table holds the
+// earlier pass that grouped loci by the free TEXT of their flanking gene
+// products (stage 19), which the analysis superseded because annotation
+// wording splits identical loci apart - it holds 23,752 types against the
+// 4,703 arrangements the sequence clustering resolves.
+//
+// Query parameters:
+//   q=...            substring search in the group's flanking-gene products
+//   family=a,b       only groups containing one of these mcr families
+//   crossFamily=1    only groups spanning more than one named mcr family
+//   minVariants=N    minimum number of distinct arrangements in the group
+//   sortBy/sortDir   contigs | group_id | variants
 //   page/pageSize    pagination over the filtered set
-// `families` is a JSON object column ({"mcr-1": 123, ...}), queried with the
-// SQLite JSON1 functions so family matching is exact-key, not substring.
 
 const SORT_SQL: Record<string, string> = {
-  size: 'size',
-  type_id: 'type_id',
-  families: 'n_families',
+  contigs: 'n_contigs',
+  group_id: 'g.group_id',
+  variants: 'n_variants',
 }
 
 export async function GET(request: Request) {
@@ -27,64 +36,99 @@ export async function GET(request: Request) {
     const familyParam = (url.searchParams.get('family') ?? '').trim()
     const families = familyParam ? familyParam.split(',').map((s) => s.trim()).filter(Boolean) : []
     const crossFamily = url.searchParams.get('crossFamily') === '1'
-    const minSizeRaw = Number(url.searchParams.get('minSize') ?? '2')
-    const minSize = Number.isFinite(minSizeRaw) && minSizeRaw >= 1 ? Math.floor(minSizeRaw) : 2
+    const minVarRaw = Number(url.searchParams.get('minVariants') ?? '1')
+    const minVariants = Number.isFinite(minVarRaw) && minVarRaw >= 1 ? Math.floor(minVarRaw) : 1
     const page = clampPage(url.searchParams.get('page'))
     const pageSize = clampPageSize(url.searchParams.get('pageSize'), 50, 200)
-    const sortBy = SORT_SQL[url.searchParams.get('sortBy') ?? ''] ?? 'size'
+    const sortBy = SORT_SQL[url.searchParams.get('sortBy') ?? ''] ?? 'n_contigs'
     const sortDir = url.searchParams.get('sortDir') === 'asc' ? 'ASC' : 'DESC'
 
     const db = getDb('genomes')
 
-    const where: string[] = ['size >= ?']
-    const params: any[] = [minSize]
+    // Per-group aggregates: contigs, distinct arrangements, family breakdown
+    // and the most frequent flanking products.
+    const base = db.prepare(`
+      SELECT g.group_id                              AS group_id,
+             COUNT(DISTINCT g.contig)                AS n_contigs,
+             (SELECT COUNT(*) FROM (SELECT DISTINCT variant_idx FROM contig_variant v
+                                     WHERE v.group_id = g.group_id)) AS n_variants
+      FROM contig_group g
+      GROUP BY g.group_id`).all() as Array<{ group_id: number; n_contigs: number; n_variants: number }>
+
+    const famRows = db.prepare(`
+      SELECT g.group_id AS group_id,
+             COALESCE(NULLIF(TRIM(h.mcr_family), ''), 'missing') AS family,
+             COUNT(DISTINCT g.contig) AS n
+      FROM contig_group g
+      JOIN hits h ON h.nuc_core = g.contig AND h.is_mcr = 1
+      GROUP BY g.group_id, family`).all() as Array<{ group_id: number; family: string; n: number }>
+
+    const prodRows = db.prepare(`
+      SELECT group_id, product, COUNT(*) AS n
+      FROM group_variant_genes
+      WHERE is_mcr = 0 AND product IS NOT NULL AND TRIM(product) <> ''
+      GROUP BY group_id, product`).all() as Array<{ group_id: number; product: string; n: number }>
+
+    const fams = new Map<number, Record<string, number>>()
+    for (const r of famRows) {
+      const m = fams.get(r.group_id) ?? {}
+      m[r.family] = (m[r.family] ?? 0) + r.n
+      fams.set(r.group_id, m)
+    }
+    const prods = new Map<number, string>()
+    const byGroup = new Map<number, Array<{ product: string; n: number }>>()
+    for (const r of prodRows) {
+      const a = byGroup.get(r.group_id) ?? []
+      a.push({ product: r.product, n: r.n })
+      byGroup.set(r.group_id, a)
+    }
+    for (const [gid, arr] of byGroup) {
+      prods.set(gid, arr.sort((a, b) => b.n - a.n).slice(0, 6).map((x) => x.product).join(' | '))
+    }
+
+    let items = base.map((b) => ({
+      group_id: b.group_id,
+      n_contigs: b.n_contigs,
+      n_variants: b.n_variants,
+      families: fams.get(b.group_id) ?? {},
+      n_families: Object.keys(fams.get(b.group_id) ?? {}).filter((f) => f !== 'missing').length,
+      top_products: prods.get(b.group_id) ?? null,
+    }))
+
+    if (minVariants > 1) items = items.filter((i) => i.n_variants >= minVariants)
+    if (crossFamily) items = items.filter((i) => i.n_families > 1)
+    if (families.length > 0) items = items.filter((i) => families.some((f) => i.families[f]))
     if (q) {
-      where.push(`top_products LIKE ? ESCAPE '\\'`)
-      params.push(`%${escapeLike(q)}%`)
+      const needle = q.toLowerCase()
+      items = items.filter((i) => (i.top_products ?? '').toLowerCase().includes(needle))
     }
-    if (families.length > 0) {
-      where.push(`EXISTS (SELECT 1 FROM json_each(neighborhood_types.families) je WHERE je.key IN (${families.map(() => '?').join(',')}))`)
-      params.push(...families)
-    }
-    if (crossFamily) {
-      where.push(`(SELECT COUNT(*) FROM json_each(neighborhood_types.families)) >= 2`)
-    }
-    const whereSql = `WHERE ${where.join(' AND ')}`
 
-    const totalRow = db.prepare(`SELECT COUNT(*) AS cnt FROM neighborhood_types ${whereSql}`).get(...params) as any
-    const total = Number(totalRow?.cnt ?? 0)
+    const dir = sortDir === 'ASC' ? 1 : -1
+    const key = sortBy === 'g.group_id' ? 'group_id' : sortBy === 'n_variants' ? 'n_variants' : 'n_contigs'
+    items.sort((a, b) => dir * ((a as any)[key] - (b as any)[key]) || a.group_id - b.group_id)
 
-    const rows = db
-      .prepare(
-        `SELECT type_id, size, families, top_products, rep_assembly,
-                (SELECT COUNT(*) FROM json_each(neighborhood_types.families)) AS n_families
-         FROM neighborhood_types
-         ${whereSql}
-         ORDER BY ${sortBy} ${sortDir}, type_id ASC
-         LIMIT ? OFFSET ?`,
-      )
-      .all(...params, pageSize, (page - 1) * pageSize)
+    const total = items.length
+    const pageItems = items.slice((page - 1) * pageSize, (page - 1) * pageSize + pageSize)
 
-    const items = (rows as any[]).map((r) => {
-      let fams: Record<string, number> = {}
-      try { fams = JSON.parse(r.families || '{}') } catch {}
-      return { type_id: r.type_id, size: r.size, families: fams, n_families: r.n_families, top_products: r.top_products, rep_assembly: r.rep_assembly }
-    })
+    const familyFacet = Object.entries(
+      famRows.reduce<Record<string, Set<number>>>((acc, r) => {
+        (acc[r.family] ??= new Set()).add(r.group_id)
+        return acc
+      }, {}),
+    ).map(([family, s]) => ({ family, types: s.size })).sort((a, b) => b.types - a.types)
 
-    // Facets for the filter UI: how many types mention each family (unfiltered).
-    const familyFacet = db
-      .prepare(`SELECT je.key AS family, COUNT(*) AS types FROM neighborhood_types, json_each(neighborhood_types.families) je GROUP BY je.key ORDER BY types DESC`)
-      .all()
+    const totalContigs = base.reduce((s, b) => s + b.n_contigs, 0)
+    const totalVariants = base.reduce((s, b) => s + b.n_variants, 0)
 
-    const totals = db.prepare('SELECT COUNT(*) AS types, SUM(size) AS loci FROM neighborhood_types').get() as any
     return NextResponse.json({
-      items,
+      items: pageItems,
       total,
       page,
       pageSize,
       familyFacet,
-      totalTypes: totals.types,
-      totalLoci: totals.loci,
+      totalGroups: base.length,
+      totalVariants,
+      totalContigs,
     })
   } catch (err: any) {
     return NextResponse.json({ error: String(err?.message || err) }, { status: 500 })

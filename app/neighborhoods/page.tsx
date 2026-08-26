@@ -13,23 +13,24 @@ import {
 } from '@/components/ui/dropdown-menu'
 
 type Item = {
-  type_id: number
-  size: number
+  group_id: number
+  n_contigs: number
+  n_variants: number
   families: Record<string, number>
   n_families: number
   top_products: string | null
-  rep_assembly: string | null
 }
 type Payload = {
   items: Item[]
   total: number
   familyFacet: Array<{ family: string; types: number }>
-  totalTypes: number
-  totalLoci: number
+  totalGroups: number
+  totalVariants: number
+  totalContigs: number
 }
 
 // Keys the API accepts for ?sortBy=. Must match SORT_SQL in the route.
-type SortKey = 'type_id' | 'size' | 'families'
+type SortKey = 'group_id' | 'contigs' | 'variants'
 type SortDir = 'asc' | 'desc'
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100]
@@ -80,10 +81,10 @@ export default function NeighborhoodsIndex() {
   const [debouncedQuery, setDebouncedQuery] = React.useState('')
   const [families, setFamilies] = React.useState<string[]>([])
   const [crossFamily, setCrossFamily] = React.useState(false)
-  const [includeSingletons, setIncludeSingletons] = React.useState(false)
+  const [multiVariantOnly, setMultiVariantOnly] = React.useState(false)
   const [pageIndex, setPageIndex] = React.useState(0)
   const [pageSize, setPageSize] = React.useState(20)
-  const [sortBy, setSortBy] = React.useState<SortKey>('size')
+  const [sortBy, setSortBy] = React.useState<SortKey>('contigs')
   const [sortDir, setSortDir] = React.useState<SortDir>('desc')
 
   // Debounce the flanking-gene search so we don't refetch on every keystroke.
@@ -125,7 +126,7 @@ export default function NeighborhoodsIndex() {
         if (debouncedQuery) params.set('q', debouncedQuery)
         if (families.length) params.set('family', families.join(','))
         if (crossFamily) params.set('crossFamily', '1')
-        if (includeSingletons) params.set('minSize', '1')
+        if (multiVariantOnly) params.set('minVariants', '2')
 
         const response = await fetch(`/api/neighborhoods?${params.toString()}`, { signal, cache: 'no-store' })
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
@@ -138,7 +139,7 @@ export default function NeighborhoodsIndex() {
         setTotal(Number(payload.total ?? 0))
       } catch (err: any) {
         if (err?.name === 'AbortError') return
-        setError('Unable to load neighbourhood types.')
+        setError('Unable to load neighbourhood groups.')
         setItems([])
         setTotal(0)
       } finally {
@@ -147,26 +148,27 @@ export default function NeighborhoodsIndex() {
     })()
 
     return () => controller.abort()
-  }, [pageIndex, pageSize, sortBy, sortDir, debouncedQuery, families, crossFamily, includeSingletons])
+  }, [pageIndex, pageSize, sortBy, sortDir, debouncedQuery, families, crossFamily, multiVariantOnly])
 
   const pageCount = Math.max(1, Math.ceil(total / pageSize))
   const canPrevious = pageIndex > 0
   const canNext = pageIndex < pageCount - 1
   const facet = data?.familyFacet ?? []
-  const anyFilter = query || families.length > 0 || crossFamily || includeSingletons
+  const anyFilter = query || families.length > 0 || crossFamily || multiVariantOnly
 
   return (
     <main className="w-full mx-auto max-w-6xl px-4 py-4 space-y-4">
       <div>
-        <h1 className="text-2xl font-bold">Gene neighbourhood types</h1>
+        <h1 className="text-2xl font-bold">Gene neighbourhood groups</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Recurring genetic contexts around mcr. Each mcr locus was reduced to the set of protein families flanking it
-          within 5 kb (from an all-vs-all MMseqs2 clustering); contigs sharing that set form a type. Open a type to see
-          its representative arrangement and every contig carrying it.
+          Recurring genetic contexts around mcr. Flanking proteins were clustered by sequence into orthologue groups,
+          each locus reduced to a distinct arrangement, and arrangements sharing most of their orthologue content
+          grouped together. Open a group to compare its arrangement variants side by side.
         </p>
         {data && (
           <p className="mt-1 text-xs text-muted-foreground">
-            {data.totalTypes.toLocaleString()} types over {data.totalLoci.toLocaleString()} classified loci.
+            {data.totalGroups.toLocaleString()} similarity groups holding {data.totalVariants.toLocaleString()} distinct
+            arrangements over {data.totalContigs.toLocaleString()} mcr contigs.
           </p>
         )}
       </div>
@@ -210,13 +212,13 @@ export default function NeighborhoodsIndex() {
           cross-family only
         </label>
         <label className="flex h-8 cursor-pointer items-center gap-1.5 rounded border bg-background px-2 text-sm">
-          <input type="checkbox" className="accent-primary size-3.5" checked={includeSingletons} onChange={(e) => { setIncludeSingletons(e.target.checked); setPageIndex(0) }} />
-          include singletons
+          <input type="checkbox" className="accent-primary size-3.5" checked={multiVariantOnly} onChange={(e) => { setMultiVariantOnly(e.target.checked); setPageIndex(0) }} />
+          multi-variant groups only
         </label>
         {anyFilter && (
           <button
             type="button"
-            onClick={() => { setQuery(''); setFamilies([]); setCrossFamily(false); setIncludeSingletons(false); setPageIndex(0) }}
+            onClick={() => { setQuery(''); setFamilies([]); setCrossFamily(false); setMultiVariantOnly(false); setPageIndex(0) }}
             className="h-8 rounded border bg-background px-3 text-sm hover:bg-muted"
           >
             Clear
@@ -229,26 +231,28 @@ export default function NeighborhoodsIndex() {
         <Table>
           <TableHeader>
             <TableRow>
-              <SortableHead label="type" sortKey="type_id" sortBy={sortBy} sortDir={sortDir} onSort={toggleSort} />
-              <SortableHead label="contigs" sortKey="size" sortBy={sortBy} sortDir={sortDir} onSort={toggleSort} />
-              <SortableHead label="families" sortKey="families" sortBy={sortBy} sortDir={sortDir} onSort={toggleSort} />
+              <SortableHead label="group" sortKey="group_id" sortBy={sortBy} sortDir={sortDir} onSort={toggleSort} />
+              <SortableHead label="contigs" sortKey="contigs" sortBy={sortBy} sortDir={sortDir} onSort={toggleSort} />
+              <SortableHead label="arrangements" sortKey="variants" sortBy={sortBy} sortDir={sortDir} onSort={toggleSort} />
+              <TableHead>mcr families</TableHead>
               <TableHead>flanking genes</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
-                  Loading neighbourhood types…
+                <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
+                  Loading neighbourhood groups…
                 </TableCell>
               </TableRow>
             ) : items.length > 0 ? (
               items.map((t) => (
-                <TableRow key={t.type_id} className="align-top">
+                <TableRow key={t.group_id} className="align-top">
                   <TableCell>
-                    <Link className="text-primary underline-offset-4 hover:underline" href={`/neighborhoods/${t.type_id}`}>#{t.type_id}</Link>
+                    <Link className="text-primary underline-offset-4 hover:underline" href={`/group/${t.group_id}`}>#{t.group_id}</Link>
                   </TableCell>
-                  <TableCell className="tabular-nums">{t.size.toLocaleString()}</TableCell>
+                  <TableCell className="tabular-nums">{t.n_contigs.toLocaleString()}</TableCell>
+                  <TableCell className="tabular-nums">{t.n_variants.toLocaleString()}</TableCell>
                   <TableCell>
                     <span className="flex flex-wrap gap-1">
                       {Object.entries(t.families).sort((a, b) => b[1] - a[1]).map(([f, n]) => (
@@ -268,8 +272,8 @@ export default function NeighborhoodsIndex() {
               ))
             ) : (
               <TableRow>
-                <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
-                  No types match the current filters.
+                <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
+                  No groups match the current filters.
                 </TableCell>
               </TableRow>
             )}
