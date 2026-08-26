@@ -91,9 +91,12 @@ export type ContigWithHits = {
   mge_elements: MgeElement[]
   tncomp_elements: TncompElement[]
   neighborhood_group: number | null
+  islands: IslandSpan[]
   has_clinker: boolean
   hits: ContigHit[]
 }
+
+export type IslandSpan = { start: number; end: number }
 
 // --- formatting helpers ----------------------------------------------------
 
@@ -275,7 +278,7 @@ type MapFeature = {
 // the track to zoom into a bp range; a ruler shows positions and hovering a
 // feature shows its details. Only annotated genes are ingested, so the window
 // is the "annotated footprint", not the full contig (true length is not stored).
-function GeneMap({ hits, mge, tncomp, contigLength, neighborhood }: { hits: ContigHit[]; mge: MgeElement[]; tncomp: TncompElement[]; contigLength?: number | null; neighborhood?: { key: string; groupId: number | null; hasClinker: boolean } | null }) {
+function GeneMap({ hits, mge, tncomp, contigLength, neighborhood, islands }: { hits: ContigHit[]; mge: MgeElement[]; tncomp: TncompElement[]; contigLength?: number | null; neighborhood?: { key: string; groupId: number | null; hasClinker: boolean } | null; islands?: IslandSpan[] }) {
   const features = React.useMemo<MapFeature[]>(() => {
     const out: MapFeature[] = []
     for (const h of hits) {
@@ -376,6 +379,16 @@ function GeneMap({ hits, mge, tncomp, contigLength, neighborhood }: { hits: Cont
         className="relative h-12 w-full cursor-crosshair select-none overflow-hidden rounded-md border bg-muted/30"
       >
         <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border" />
+        {/* genomic islands (IslandPath-DIMOB): drawn under everything else, so
+            a band reads as the region a gene sits in rather than a feature. */}
+        {(islands ?? []).filter((g) => g.end >= min && g.start <= max).map((g, i) => (
+          <div
+            key={`isl-${i}`}
+            className="absolute inset-y-0 bg-violet-500/15 border-x border-violet-500/40"
+            style={{ left: `${pct(g.start)}%`, width: `max(2px, ${pct(g.end) - pct(g.start)}%)` }}
+            title={`Genomic island: ${fmtBp(g.start)}–${fmtBp(g.end)} (${fmtBp(g.end - g.start + 1)})`}
+          />
+        ))}
         {/* gene neighbourhood: shade the +/- 5 kb flank window around the mcr. */}
         {neighborhood && mcrMids.map((m, i) => (
           <div
@@ -424,6 +437,7 @@ function GeneMap({ hits, mge, tncomp, contigLength, neighborhood }: { hits: Cont
         <LegendDot fill="bg-slate-400 dark:bg-slate-500" label="other" />
         {features.some((f) => f.lane === 'mge') && <LegendDot fill={MGE_FILL} label="MGE" />}
         {features.some((f) => f.lane === 'tn') && <LegendDot fill={TN_FILL} label="transposon" />}
+        {(islands ?? []).length > 0 && <LegendDot fill="bg-violet-500/40" label="genomic island" />}
       </div>
 
       {neighborhood && (
@@ -677,7 +691,7 @@ export default function ContigList({ contigs, assemblyKey }: { contigs: ContigWi
             </AccordionTrigger>
 
             <AccordionContent className="border-t bg-background/40 px-3 pb-3 pt-3">
-              <GeneMap hits={c.hits} mge={c.mge_elements} tncomp={c.tncomp_elements} contigLength={c.length} neighborhood={contigHasMcr ? { key: c.nuc_core ?? c.contig_id, groupId: c.neighborhood_group ?? null, hasClinker: !!c.has_clinker } : null} />
+              <GeneMap hits={c.hits} mge={c.mge_elements} tncomp={c.tncomp_elements} contigLength={c.length} islands={c.islands} neighborhood={contigHasMcr ? { key: c.nuc_core ?? c.contig_id, groupId: c.neighborhood_group ?? null, hasClinker: !!c.has_clinker } : null} />
 
               {/* Identity: always visible (not inside a collapsible), selectable text. */}
               <div className="mb-3 space-y-1 text-xs">

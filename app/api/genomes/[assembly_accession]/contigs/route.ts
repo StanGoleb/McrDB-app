@@ -247,6 +247,23 @@ export async function GET(_request: Request, context: any) {
     const groupRows = db.prepare('SELECT contig, group_id FROM contig_group WHERE assembly = ?').all(assemblyAcc) as Array<{ contig: string; group_id: number }>
     const groupByNuc = new Map(groupRows.map((r) => [r.contig, r.group_id]))
 
+    // Genomic islands (IslandPath-DIMOB, pipeline stage 26). Only chromosomal
+    // contigs were scanned, so most contigs simply have none.
+    const islandsByNuc = new Map<string, Array<{ start: number; end: number }>>()
+    const nucs = contigs.map((c) => c.nuc_core).filter(Boolean) as string[]
+    if (nucs.length > 0) {
+      const ph = nucs.map(() => '?').join(',')
+      const islandRows = db
+        .prepare(`SELECT nuc_core, island_start, island_end FROM islands WHERE nuc_core IN (${ph}) ORDER BY island_start`)
+        .all(...nucs) as Array<{ nuc_core: string; island_start: number; island_end: number }>
+      for (const r of islandRows) {
+        const list = islandsByNuc.get(r.nuc_core)
+        const span = { start: r.island_start, end: r.island_end }
+        if (list) list.push(span)
+        else islandsByNuc.set(r.nuc_core, [span])
+      }
+    }
+
     const out = contigs.map((c) => {
       const { mge_elements, tncomp_elements, ...rest } = c
       const groupId = groupByNuc.get(c.nuc_core as string) ?? null
@@ -279,6 +296,7 @@ export async function GET(_request: Request, context: any) {
       return {
         ...rest,
         neighborhood_group: groupId,
+        islands: islandsByNuc.get(c.nuc_core as string) ?? [],
         has_clinker: hasClinker(groupId),
         mge_elements: parseElements(mge_elements),
         tncomp_elements: parseElements(tncomp_elements),
