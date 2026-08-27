@@ -394,13 +394,14 @@ function GeneMap({ hits, mge, tncomp, contigLength, neighborhood, islands }: { h
             title={`Genomic island: ${fmtBp(g.start)}–${fmtBp(g.end)} (${fmtBp(g.end - g.start + 1)})`}
           />
         ))}
-        {/* gene neighbourhood: shade the +/- 5 kb flank window around the mcr. */}
+        {/* gene neighbourhood: shade the flank window around the mcr, the same
+            10 kb either side the neighbourhood grouping is built from. */}
         {neighborhood && mcrMids.map((m, i) => (
           <div
             key={`nbh-${i}`}
             className="absolute inset-y-0 border-x-2 border-dashed border-emerald-500/50 bg-emerald-400/15"
-            style={{ left: `${pct(m - 5000)}%`, width: `${pct(m + 5000) - pct(m - 5000)}%` }}
-            title="Gene neighbourhood (5 kb around the mcr)"
+            style={{ left: `${pct(m - 10000)}%`, width: `${pct(m + 10000) - pct(m - 10000)}%` }}
+            title="Gene neighbourhood (10 kb either side of the mcr)"
           />
         ))}
         {mcrMids.map((m, i) => (
@@ -448,7 +449,7 @@ function GeneMap({ hits, mge, tncomp, contigLength, neighborhood, islands }: { h
       {neighborhood && (
         <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[11px]">
           <span className="inline-block size-3 rounded-[2px] border border-dashed border-emerald-500/60 bg-emerald-400/30" />
-          <span className="text-muted-foreground">Green band: the mcr gene neighbourhood (5 kb)</span>
+          <span className="text-muted-foreground">Green band: the mcr gene neighbourhood (10 kb either side)</span>
           <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
             {neighborhood.groupId != null && (
               <Link href={`/group/${neighborhood.groupId}`} className="font-medium text-primary underline-offset-4 hover:underline">

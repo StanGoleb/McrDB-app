@@ -61,6 +61,7 @@ export default function DocsPage() {
     { id: "filters", label: "Filters & search" },
     { id: "columns", label: "Column reference" },
     { id: "sequence-search", label: "Sequence search" },
+    { id: "neighbourhoods", label: "Gene neighbourhoods" },
   ]
 
   const [query, setQuery] = React.useState("")
@@ -216,6 +217,38 @@ export default function DocsPage() {
               Results list the closest records with percent identity, query and target coverage, E-value and bit score,
               ordered by bit score. Each hit links to its record. The search is intended for interactive, one-at-a-time
               use rather than programmatic screening.
+            </p>
+          </section>
+
+          <section id="neighbourhoods" className="rounded-lg border border-primary/20 bg-card p-5">
+            <h2 className="text-base font-medium">Gene neighbourhoods</h2>
+            <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+              A neighbourhood is the stretch of sequence <span className="font-medium text-foreground">10 kb either
+              side</span> of an mcr gene. The same window is used everywhere the neighbourhood is measured, so a locus
+              means the same thing on the group pages, in the comparison figures and in the underlying analysis. It
+              comfortably contains the composite transposon that carries mcr-1 and the context around it, which works
+              out at a median of ten flanking genes per locus.
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+              Loci are compared by gene content rather than by gene names. Product text in GenBank is free text, not a
+              controlled vocabulary, so the same gene appears as “IS26 family transposase” in one record and
+              “transposase IS26” in another. Every flanking protein is therefore clustered by{" "}
+              <span className="font-medium text-foreground">sequence</span> at 50% identity over 80% coverage, and each
+              cluster is treated as one gene family.
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+              Each locus then becomes the set of families around it, with the mcr gene itself excluded because it is
+              present everywhere. Loci with identical sets are one{" "}
+              <span className="font-medium text-foreground">arrangement</span>. Arrangements are compared by Jaccard
+              index, the shared families over the total, and those agreeing on at least half of their content form one{" "}
+              <span className="font-medium text-foreground">similarity group</span>. A group is therefore a recurring
+              context, and its variants are the ways that context is rearranged and substituted.
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+              One consequence is worth knowing when reading a group. The comparison treats a locus as an unordered set,
+              so two loci carrying the same families in a different order or orientation count as the same
+              arrangement. The per-group comparison figure is where that becomes visible, as crossing links between
+              rows.
             </p>
           </section>
         </section>

@@ -161,9 +161,9 @@ export default function NeighborhoodsIndex() {
       <div>
         <h1 className="text-2xl font-bold">Gene neighbourhood groups</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Recurring genetic contexts around mcr. Flanking proteins were clustered by sequence into orthologue groups,
-          each locus reduced to a distinct arrangement, and arrangements sharing most of their orthologue content
-          grouped together. Open a group to compare its arrangement variants side by side.
+          Recurring genetic contexts around mcr, built from the genes within 10 kb either side of the gene.
+          Open a group to compare its arrangement variants side by side. How the grouping is done is described
+          in the documentation.
         </p>
         {data && (
           <p className="mt-1 text-xs text-muted-foreground">

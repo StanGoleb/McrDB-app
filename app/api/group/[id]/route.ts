@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 
 // One neighbourhood similarity group: its distinct context variants (each with
 // how many contigs carry it) and their gene layouts, plus an ordered list of
-// orthologue columns so the UI can draw a readable "which gene is where" grid
+// gene-family columns so the UI can draw a readable "which gene is where" grid
 // alongside a to-scale drawing.
 
 type Row = {

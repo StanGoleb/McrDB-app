@@ -31,7 +31,7 @@ export default function GroupPage() {
     return () => { alive = false }
   }, [id])
 
-  // Colour per orthologue group, ordered by position relative to the mcr.
+  // Colour per gene family, ordered by position relative to the mcr.
   const colorIdx = React.useMemo(() => {
     const m: Record<string, number> = {}
     data?.columns.filter((c) => !c.isMcr).forEach((c, i) => { m[c.cluster] = i })
@@ -52,7 +52,7 @@ export default function GroupPage() {
           <p className="mt-1 text-sm text-muted-foreground">
             {data.variants.length} distinct arrangement{data.variants.length === 1 ? '' : 's'} across{' '}
             {data.totalContigs.toLocaleString()} mcr contigs. All variants share most of their flanking genes (grouped by
-            sequence orthologues, not annotation text); the differences between rows are the point.
+            gene families clustered by sequence, not annotation text); the differences between rows are the point.
             {data.hasClinker && (
               <>
                 {' '}

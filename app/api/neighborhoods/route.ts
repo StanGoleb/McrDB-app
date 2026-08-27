@@ -6,8 +6,8 @@ export const dynamic = 'force-dynamic'
 
 // Browse the gene-neighbourhood SIMILARITY GROUPS produced by the sequence
 // clustering (pipeline stages 23 / 23b): flanking proteins clustered by
-// sequence into orthologue groups, loci reduced to distinct arrangements, and
-// arrangements grouped by shared orthologue content.
+// sequence into gene families, loci reduced to distinct arrangements, and
+// arrangements grouped by shared family content.
 //
 // This deliberately does NOT read `neighborhood_types`. That table holds the
 // earlier pass that grouped loci by the free TEXT of their flanking gene

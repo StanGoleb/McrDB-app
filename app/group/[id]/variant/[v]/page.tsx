@@ -29,7 +29,7 @@ export default function VariantContigsPage() {
         <h1 className="text-2xl font-bold">Contigs with this arrangement</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Every mcr contig carrying variant {Number(v) + 1} of neighbourhood group #{id}: they share the same set of
-          flanking gene orthologues, so the arrangement drawn for this variant applies to all of them.
+          flanking gene families, so the arrangement drawn for this variant applies to all of them.
         </p>
         <BackLink
           fallbackHref={`/group/${encodeURIComponent(id)}`}
