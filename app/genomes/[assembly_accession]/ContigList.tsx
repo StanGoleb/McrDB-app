@@ -64,9 +64,6 @@ export type ContigHit = {
   methmm_evalue: number | null
   methmm_bitscore: number | null
   genomad_classification: string | null
-  neighborhood_type: number | null
-  neighborhood_size: number | null
-  neighborhood_products: string | null
 }
 
 export type ContigWithHits = {
@@ -80,14 +77,9 @@ export type ContigWithHits = {
   genomad_chromosome_score: number | null
   genomad_plasmid_score: number | null
   genomad_virus_score: number | null
-  mob_molecule_type: string | null
-  mob_primary_cluster: string | null
-  mob_secondary_cluster: string | null
   mob_rep_type: string | null
   mob_relaxase_type: string | null
   mob_mpf_type: string | null
-  mob_predicted_mobility: string | null
-  mob_mash_neighbor: string | null
   mge_elements: MgeElement[]
   tncomp_elements: TncompElement[]
   neighborhood_group: number | null
@@ -103,6 +95,19 @@ export type IslandSpan = { start: number; end: number }
 function fmt(value: any) {
   if (value === null || value === undefined || value === '') return '-'
   return String(value)
+}
+
+// MOBsuite ships a predicted_mobility column, but it came back empty for every
+// contig in this build while the relaxase and MPF typings it derives that column
+// from are present. Apply MOBsuite's own rule instead of showing a blank field:
+// a relaxase plus a mate-pair formation system means the element can transfer
+// itself, a relaxase alone means it needs a helper, neither means it stays put.
+function mobility(c: { mob_relaxase_type: string | null; mob_mpf_type: string | null }) {
+  const relaxase = !!c.mob_relaxase_type?.trim()
+  const mpf = !!c.mob_mpf_type?.trim()
+  if (relaxase && mpf) return 'conjugative'
+  if (relaxase) return 'mobilizable'
+  return 'non-mobilizable'
 }
 
 function fmtNum(value: number | null | undefined, digits = 2) {
@@ -667,7 +672,7 @@ export default function ContigList({ contigs, assemblyKey }: { contigs: ContigWi
         const nMge = c.mge_elements?.length ?? 0
         const nTn = c.tncomp_elements?.length ?? 0
         const contigHasMcr = !!c.has_mcr || c.hits.some((h) => h.is_mcr === 1)
-        const hasMobility = !!(c.mob_molecule_type || c.mob_primary_cluster || c.mob_rep_type || c.mob_relaxase_type || c.mob_mpf_type || c.mob_mash_neighbor)
+        const hasMobility = !!(c.mob_rep_type || c.mob_relaxase_type || c.mob_mpf_type)
 
         return (
           <AccordionItem key={c.contig_id} value={c.contig_id} className="overflow-hidden rounded-md border bg-card">
@@ -676,7 +681,7 @@ export default function ContigList({ contigs, assemblyKey }: { contigs: ContigWi
                 <span className="font-mono text-sm break-all">{c.contig_id}</span>
                 {c.contig_class && <Badge>{c.contig_class}</Badge>}
                 {c.genomad_classification && <Badge title="geNomad classification">geNomad: {c.genomad_classification}</Badge>}
-                {c.mob_predicted_mobility && <Badge title="MOBsuite predicted mobility">mob: {c.mob_predicted_mobility}</Badge>}
+                {c.mob_relaxase_type && <Badge title="mobility inferred from the MOBsuite relaxase and MPF typing">{mobility(c)}</Badge>}
                 {contigHasMcr ? (
                   <span className="text-xs px-2 py-0.5 rounded border bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30">
                     mcr×{c.mcr_genes_count ?? 1}
@@ -726,14 +731,12 @@ export default function ContigList({ contigs, assemblyKey }: { contigs: ContigWi
               {hasMobility && (
                 <Section title="MOBsuite">
                   <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground md:grid-cols-4">
-                    <div><span className="font-medium text-foreground">molecule:</span> {fmt(c.mob_molecule_type)}</div>
-                    <div><span className="font-medium text-foreground">predicted mobility:</span> {fmt(c.mob_predicted_mobility)}</div>
-                    <div><span className="font-medium text-foreground">primary cluster:</span> {fmt(c.mob_primary_cluster)}</div>
-                    <div><span className="font-medium text-foreground">secondary cluster:</span> {fmt(c.mob_secondary_cluster)}</div>
-                    <div><span className="font-medium text-foreground">rep type:</span> {fmt(c.mob_rep_type)}</div>
+                    <div className="md:col-span-2">
+                      <span className="font-medium text-foreground">mobility:</span> {mobility(c)}
+                    </div>
+                    <div className="md:col-span-2"><span className="font-medium text-foreground">rep type:</span> {fmt(c.mob_rep_type)}</div>
                     <div><span className="font-medium text-foreground">relaxase:</span> {fmt(c.mob_relaxase_type)}</div>
                     <div><span className="font-medium text-foreground">mpf:</span> {fmt(c.mob_mpf_type)}</div>
-                    <div className="truncate md:col-span-2" title={c.mob_mash_neighbor ?? ''}><span className="font-medium text-foreground">mash neighbor:</span> {fmt(c.mob_mash_neighbor)}</div>
                   </div>
                 </Section>
               )}

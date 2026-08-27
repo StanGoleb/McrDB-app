@@ -33,15 +33,15 @@ type ContigRow = {
   genomad_plasmid_score: number | null
   genomad_virus_score: number | null
   genomad_classification: string | null
-  // MOBsuite
-  mob_molecule_type: string | null
-  mob_primary_cluster: string | null
-  mob_secondary_cluster: string | null
+  // MOBsuite. Only the three typing columns below are populated in this build:
+  // molecule_type came back as "chromosome" for every contig (including the
+  // 28 594 that geNomad classifies as plasmid), and predicted_mobility,
+  // primary/secondary cluster and mash_neighbor are empty throughout, so they
+  // are not selected - showing them stated something false next to the geNomad
+  // panel. Mobility is derived below from relaxase/MPF the way MOB-suite does.
   mob_rep_type: string | null
   mob_relaxase_type: string | null
   mob_mpf_type: string | null
-  mob_predicted_mobility: string | null
-  mob_mash_neighbor: string | null
   // JSON-encoded element lists (parsed before sending to the client)
   mge_elements: string | null
   tncomp_elements: string | null
@@ -91,9 +91,6 @@ type HitRow = {
   methmm_evalue: number | null
   methmm_bitscore: number | null
   genomad_classification: string | null
-  neighborhood_type: number | null
-  neighborhood_size: number | null
-  neighborhood_products: string | null
 }
 
 function deriveTool(h: HitRow): string | null {
@@ -139,9 +136,7 @@ export async function GET(_request: Request, context: any) {
         `SELECT contig_id, nuc_core, length, is_no_asm, contig_class, has_mcr, mcr_genes_count,
                 genomad_chromosome_score, genomad_plasmid_score, genomad_virus_score,
                 genomad_classification,
-                mob_molecule_type, mob_primary_cluster, mob_secondary_cluster,
                 mob_rep_type, mob_relaxase_type, mob_mpf_type,
-                mob_predicted_mobility, mob_mash_neighbor,
                 mge_elements, tncomp_elements
          FROM contigs
          WHERE assembly_id = ? ${contigsFilter}
@@ -180,10 +175,8 @@ export async function GET(_request: Request, context: any) {
                 amr_gene, amr_pident, amr_qcov, amr_type, amr_class, amr_subclass,
                 metgene_gene, metgene_fident, metgene_qcov, metgene_evalue, metgene_bitscore,
                 methmm_gene, methmm_evalue, methmm_bitscore,
-                genomad_classification,
-                neighborhood_type, nt.size AS neighborhood_size, nt.top_products AS neighborhood_products
+                genomad_classification
          FROM hits
-         LEFT JOIN neighborhood_types nt ON nt.type_id = hits.neighborhood_type
          WHERE assembly_id = ?
          ORDER BY contig_id ASC,
                   CASE WHEN gene_idx IS NULL THEN 1 ELSE 0 END,
@@ -291,7 +284,6 @@ export async function GET(_request: Request, context: any) {
           metgene_gene: null, metgene_fident: null, metgene_qcov: null, metgene_evalue: null, metgene_bitscore: null,
           methmm_gene: null, methmm_evalue: null, methmm_bitscore: null,
           genomad_classification: null,
-          neighborhood_type: null, neighborhood_size: null, neighborhood_products: null,
         })) as any[]
       return {
         ...rest,
