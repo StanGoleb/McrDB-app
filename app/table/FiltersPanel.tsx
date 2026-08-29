@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { ChevronDown } from 'lucide-react'
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -13,6 +14,11 @@ type FiltersPayload = {
   hosts?: string[]
   hostGroups?: string[]
   environments?: string[]
+  genera?: string[]
+  species?: string[]
+  countries?: string[]
+  locations?: string[]
+  replicons?: string[]
   yearMin?: number | null
   yearMax?: number | null
   pidentMin?: number
@@ -45,6 +51,22 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
   const [hostGroups, setHostGroups] = useState<string[]>([])
   const [selectedHostGroups, setSelectedHostGroups] = useState<string[]>(initialHostGroups ?? [])
   const [environments, setEnvironments] = useState<string[]>([])
+  const [genera, setGenera] = useState<string[]>([])
+  const [selectedGenera, setSelectedGenera] = useState<string[]>([])
+  const [speciesList, setSpeciesList] = useState<string[]>([])
+  const [selectedSpecies, setSelectedSpecies] = useState<string[]>([])
+  const [countries, setCountries] = useState<string[]>([])
+  const [selectedCountries, setSelectedCountries] = useState<string[]>([])
+  const [locations, setLocations] = useState<string[]>([])
+  const [selectedLocations, setSelectedLocations] = useState<string[]>([])
+  const [replicons, setReplicons] = useState<string[]>([])
+  const [selectedReplicons, setSelectedReplicons] = useState<string[]>([])
+  // Location and replicon are useful but niche; keeping them folded away stops
+  // the panel from turning into a wall of controls.
+  const [showAll, setShowAll] = useState(false)
+  const [genusQuery, setGenusQuery] = useState('')
+  const [speciesQuery, setSpeciesQuery] = useState('')
+  const [countryQuery, setCountryQuery] = useState('')
   const [selectedEnvironments, setSelectedEnvironments] = useState<string[]>(initialEnvironments ?? [])
   const [yearMin, setYearMin] = useState<number | null>(initialYearMin)
   const [yearMax, setYearMax] = useState<number | null>(initialYearMax)
@@ -64,6 +86,12 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
         if (!mounted) return
         setHostGroups(Array.isArray(d?.host_groups) ? d.host_groups.map((x: any) => x.value) : [])
         setEnvironments(Array.isArray(d?.environments) ? d.environments.map((x: any) => x.value) : [])
+        const vals = (k: string) => (Array.isArray(d?.[k]) ? d[k].map((x: any) => x.value) : [])
+        setGenera(vals('genera'))
+        setSpeciesList(vals('species'))
+        setCountries(vals('countries'))
+        setLocations(vals('locations'))
+        setReplicons(vals('replicons'))
         setYearRange({ min: d?.year_min ?? null, max: d?.year_max ?? null })
       })
       .catch(() => {})
@@ -208,6 +236,11 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
       hosts: selectedHosts,
       hostGroups: selectedHostGroups,
       environments: selectedEnvironments,
+      genera: selectedGenera,
+      species: selectedSpecies,
+      countries: selectedCountries,
+      locations: selectedLocations,
+      replicons: selectedReplicons,
       yearMin,
       yearMax,
       pidentMin,
@@ -247,7 +280,9 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
     setQcovMin(95)
     try { document.cookie = `mcr_filters=; path=/; max-age=0` } catch (e) {}
     if (onApplyAction) {
-      const payload: FiltersPayload = { families: [], subfamilies: [], hosts: [], hostGroups: [], environments: [], yearMin: null, yearMax: null, pidentMin: 90, qcovMin: 95, annotatedOnly: true, similarityEnabled: false }
+      setSelectedGenera([]); setSelectedSpecies([]); setSelectedCountries([])
+      setSelectedLocations([]); setSelectedReplicons([])
+      const payload: FiltersPayload = { families: [], subfamilies: [], hosts: [], hostGroups: [], environments: [], genera: [], species: [], countries: [], locations: [], replicons: [], yearMin: null, yearMax: null, pidentMin: 90, qcovMin: 95, annotatedOnly: true, similarityEnabled: false }
       onApplyAction(payload)
       try { document.cookie = `mcr_filters=; path=/; max-age=0` } catch (e) {}
       return
@@ -264,7 +299,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
             <PopoverTrigger>
               <div className="border-input rounded-md border px-3 py-2 text-sm w-full flex items-center justify-between">
                 <div className="truncate">{selectedFamilies.length ? selectedFamilies.join(', ') : 'any'}</div>
-                <div className="text-muted-foreground">▾</div>
+                <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
               </div>
             </PopoverTrigger>
             <PopoverContent className="rounded border bg-background p-2 max-h-56 overflow-auto w-56">
@@ -285,7 +320,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
               <PopoverTrigger>
                 <div className="border-input rounded-md border px-3 py-2 text-sm w-full flex items-center justify-between">
                   <div className="truncate">{selectedSubfamilies.length ? selectedSubfamilies.join(', ') : 'any'}</div>
-                  <div className="text-muted-foreground">▾</div>
+                  <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
                 </div>
               </PopoverTrigger>
               <PopoverContent className="rounded border bg-background p-2 max-h-56 overflow-auto w-56">
@@ -309,13 +344,129 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
           </button>
         </div>
 
+
+        <div className="flex flex-col w-full">
+          <label className="text-sm text-muted-foreground mb-1">Bacterial genus</label>
+          <Popover>
+            <PopoverTrigger>
+              <div className="border-input rounded-md border px-3 py-2 text-sm w-full flex items-center justify-between">
+                <div className="truncate">{selectedGenera.length ? selectedGenera.join(', ') : 'any'}</div>
+                <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+              </div>
+            </PopoverTrigger>
+            <PopoverContent className="rounded border bg-background p-2 max-h-64 overflow-auto w-64">
+              <input
+                value={genusQuery}
+                onChange={(e) => setGenusQuery(e.target.value)}
+                placeholder="Find a genus"
+                className="border-input mb-2 w-full rounded-md border px-2 py-1 text-sm"
+              />
+              {genera.filter((g) => g.toLowerCase().includes(genusQuery.toLowerCase())).map((g) => (
+                <label key={g} className="flex items-center gap-2 py-1">
+                  <Checkbox checked={selectedGenera.includes(g)} onCheckedChange={(v: any) => toggle(selectedGenera, setSelectedGenera, g, Boolean(v))} />
+                  <span className="text-sm italic">{g}</span>
+                </label>
+              ))}
+            </PopoverContent>
+          </Popover>
+
+          <label className="text-sm text-muted-foreground mt-3 mb-1">Country</label>
+          <Popover>
+            <PopoverTrigger>
+              <div className="border-input rounded-md border px-3 py-2 text-sm w-full flex items-center justify-between">
+                <div className="truncate">{selectedCountries.length ? selectedCountries.join(', ') : 'any'}</div>
+                <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+              </div>
+            </PopoverTrigger>
+            <PopoverContent className="rounded border bg-background p-2 max-h-64 overflow-auto w-64">
+              <input
+                value={countryQuery}
+                onChange={(e) => setCountryQuery(e.target.value)}
+                placeholder="Find a country"
+                className="border-input mb-2 w-full rounded-md border px-2 py-1 text-sm"
+              />
+              {countries.filter((c) => c.toLowerCase().includes(countryQuery.toLowerCase())).map((c) => (
+                <label key={c} className="flex items-center gap-2 py-1">
+                  <Checkbox checked={selectedCountries.includes(c)} onCheckedChange={(v: any) => toggle(selectedCountries, setSelectedCountries, c, Boolean(v))} />
+                  <span className="text-sm">{c}</span>
+                </label>
+              ))}
+            </PopoverContent>
+          </Popover>
+
+          <button
+            type="button"
+            onClick={() => setShowAll((s) => !s)}
+            className="mt-3 flex items-center gap-1 text-sm text-primary underline-offset-4 hover:underline"
+          >
+            <ChevronDown className={`size-4 transition-transform ${showAll ? 'rotate-180' : ''}`} />
+            {showAll ? 'Fewer filters' : 'All filters'}
+          </button>
+
+          {showAll && (
+            <div className="mt-2 flex flex-col">
+              <label className="text-sm text-muted-foreground mb-1">Bacterial species</label>
+              <Popover>
+                <PopoverTrigger>
+                  <div className="border-input rounded-md border px-3 py-2 text-sm w-full flex items-center justify-between">
+                    <div className="truncate">{selectedSpecies.length ? selectedSpecies.join(', ') : 'any'}</div>
+                    <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+                  </div>
+                </PopoverTrigger>
+                <PopoverContent className="rounded border bg-background p-2 max-h-64 overflow-auto w-72">
+                  <input
+                    value={speciesQuery}
+                    onChange={(e) => setSpeciesQuery(e.target.value)}
+                    placeholder="Find a species"
+                    className="border-input mb-2 w-full rounded-md border px-2 py-1 text-sm"
+                  />
+                  {speciesList.filter((s) => s.toLowerCase().includes(speciesQuery.toLowerCase())).map((s) => (
+                    <label key={s} className="flex items-center gap-2 py-1">
+                      <Checkbox checked={selectedSpecies.includes(s)} onCheckedChange={(v: any) => toggle(selectedSpecies, setSelectedSpecies, s, Boolean(v))} />
+                      <span className="text-sm italic">{s}</span>
+                    </label>
+                  ))}
+                </PopoverContent>
+              </Popover>
+
+              <label className="text-sm text-muted-foreground mt-3 mb-1">Location</label>
+              <div className="flex flex-col gap-1">
+                {locations.map((l) => (
+                  <label key={l} className="flex items-center gap-2">
+                    <Checkbox checked={selectedLocations.includes(l)} onCheckedChange={(v: any) => toggle(selectedLocations, setSelectedLocations, l, Boolean(v))} />
+                    <span className="text-sm">{l}</span>
+                  </label>
+                ))}
+              </div>
+
+              <label className="text-sm text-muted-foreground mt-3 mb-1">Replicon type</label>
+              <Popover>
+                <PopoverTrigger>
+                  <div className="border-input rounded-md border px-3 py-2 text-sm w-full flex items-center justify-between">
+                    <div className="truncate">{selectedReplicons.length ? selectedReplicons.join(', ') : 'any'}</div>
+                    <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+                  </div>
+                </PopoverTrigger>
+                <PopoverContent className="rounded border bg-background p-2 max-h-64 overflow-auto w-56">
+                  {replicons.map((r) => (
+                    <label key={r} className="flex items-center gap-2 py-1">
+                      <Checkbox checked={selectedReplicons.includes(r)} onCheckedChange={(v: any) => toggle(selectedReplicons, setSelectedReplicons, r, Boolean(v))} />
+                      <span className="text-sm">{r}</span>
+                    </label>
+                  ))}
+                </PopoverContent>
+              </Popover>
+            </div>
+          )}
+        </div>
+
         <div className="flex flex-col w-full">
           <label className="text-sm text-muted-foreground mb-1">Host group</label>
           <Popover>
             <PopoverTrigger>
               <div className="border-input rounded-md border px-3 py-2 text-sm w-full flex items-center justify-between">
                 <div className="truncate">{selectedHostGroups.length ? selectedHostGroups.join(', ') : 'any'}</div>
-                <div className="text-muted-foreground">▾</div>
+                <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
               </div>
             </PopoverTrigger>
             <PopoverContent className="rounded border bg-background p-2 max-h-56 overflow-auto w-56">
@@ -333,7 +484,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
             <PopoverTrigger>
               <div className="border-input rounded-md border px-3 py-2 text-sm w-full flex items-center justify-between">
                 <div className="truncate">{selectedEnvironments.length ? selectedEnvironments.join(', ') : 'any'}</div>
-                <div className="text-muted-foreground">▾</div>
+                <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
               </div>
             </PopoverTrigger>
             <PopoverContent className="rounded border bg-background p-2 max-h-56 overflow-auto w-72">

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getDb, clampPage, clampPageSize } from '@/lib/server/db'
+import { getDb, withGenomes, clampPage, clampPageSize } from '@/lib/server/db'
 import { cleanupExpired, saveTargetsToken, loadTargetsToken, DIRECT_LIMIT, MAX_TARGETS, ALLOWED_SORT_COLUMNS } from '@/lib/server/targets'
 
 function stripPidentQcov(row: any) {
@@ -66,6 +66,31 @@ function buildFacetWhere(url: URL) {
   }
   addIn('host_group', 'mcrdb_host_group')
   addIn('environment', 'mcrdb_environment')
+  addIn('genus', 'mcrdb_genus')
+  addIn('species', 'mcrdb_species')
+  addIn('country', 'src_country')
+
+  // Location and replicon describe the contig, so they are applied as an
+  // existence test against the genome database: keep the record when any contig
+  // it is linked to matches. The accession is stripped of its RefSeq prefix and
+  // version to match nuc_core.
+  const nucCore = "REPLACE(REPLACE(REPLACE(src_nucleotide_accession,'NZ_',''),'NC_',''),'NG_','')"
+  const bare = `SUBSTR(${nucCore}, 1, CASE WHEN INSTR(${nucCore}, '.') > 0 THEN INSTR(${nucCore}, '.') - 1 ELSE LENGTH(${nucCore}) END)`
+
+  const locations = (url.searchParams.get('location') || '').split(',').map((s) => s.trim()).filter(Boolean)
+  if (locations.length) {
+    where.push(`EXISTS (SELECT 1 FROM gen.contigs c WHERE c.nuc_core = ${bare}
+                        AND c.genomad_classification IN (${locations.map(() => '?').join(',')}))`)
+    params.push(...locations)
+  }
+
+  const replicons = (url.searchParams.get('replicon') || '').split(',').map((s) => s.trim()).filter(Boolean)
+  if (replicons.length) {
+    // mob_rep_type is a comma-separated list, so match the name as a member of it
+    const clause = replicons.map(() => `(',' || REPLACE(c.mob_rep_type, ', ', ',') || ',') LIKE ?`).join(' OR ')
+    where.push(`EXISTS (SELECT 1 FROM gen.contigs c WHERE c.nuc_core = ${bare} AND (${clause}))`)
+    params.push(...replicons.map((r) => `%,${r},%`))
+  }
   const ymin = Number(url.searchParams.get('year_min') || '')
   const ymax = Number(url.searchParams.get('year_max') || '')
   if (Number.isFinite(ymin) && ymin > 0) { where.push('mcrdb_collection_year >= ?'); params.push(ymin) }
@@ -85,7 +110,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Use POST /api/proteins for target-based requests' }, { status: 400 })
     }
 
-    const db = getDb('proteins')
+    const db = withGenomes('proteins')
 
     // token-based flow: targets were stored server-side
     if (tokenParam) {
@@ -296,7 +321,7 @@ export async function POST(request: Request) {
     const page = clampPage(body.page)
     const pageSize = clampPageSize(body.pageSize)
 
-    const db = getDb('proteins')
+    const db = withGenomes('proteins')
 
     // Normalize targets from array or comma string
     let targets: string[] = []

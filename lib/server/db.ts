@@ -37,6 +37,23 @@ export function getDb(name: DbName): any {
   return db
 }
 
+// Location and replicon type are properties of the contig and live in the genome
+// database, while the table being filtered is the protein one. Attaching lets a
+// single statement span both instead of round-tripping a list of accessions
+// through JavaScript. Attached once per connection, on first use.
+const attached = new Set<DbName>()
+
+export function withGenomes(name: DbName = 'proteins'): any {
+  const db = getDb(name)
+  if (!attached.has(name)) {
+    const genomesPath = path.join(DATA_DIR, 'genomes.sqlite')
+    if (!fs.existsSync(genomesPath)) throw new Error(`genomes.sqlite not found (looked in ${DATA_DIR})`)
+    db.exec(`ATTACH DATABASE '${genomesPath.replace(/'/g, "''")}' AS gen`)
+    attached.add(name)
+  }
+  return db
+}
+
 // --- request parameter sanitisers -----------------------------------------
 
 // Upper bound keeps page*pageSize inside SQLite's integer range; an offset past
