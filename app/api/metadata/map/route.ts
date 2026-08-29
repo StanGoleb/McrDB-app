@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { serverError } from '@/lib/server/errors'
 import { getDb } from '@/lib/server/db'
 
 function parseList(value: string | null) {
@@ -161,7 +162,6 @@ export async function GET(request: Request) {
 
     return NextResponse.json(out)
   } catch (err: any) {
-    console.error('metadata map error', err)
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    return serverError('metadata/map', err)
   }
 }

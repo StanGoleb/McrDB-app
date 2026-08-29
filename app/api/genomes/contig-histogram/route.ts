@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { serverError } from '@/lib/server/errors'
 import { getDb, escapeLike } from '@/lib/server/db'
 
 export const runtime = 'nodejs'
@@ -83,7 +84,6 @@ export async function GET(request: Request) {
     }
     return NextResponse.json(compute(q, environment))
   } catch (err: any) {
-    console.error('contig-histogram error', err)
-    return NextResponse.json({ error: String(err?.message || err) }, { status: 500 })
+    return serverError('genomes/contig-histogram', err)
   }
 }

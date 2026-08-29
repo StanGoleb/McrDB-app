@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { serverError } from '@/lib/server/errors'
 import { getDb } from '@/lib/server/db'
 
 // Distinct values + count for the faceted filters, plus the collection-year range.
@@ -84,7 +85,6 @@ export async function GET() {
       year_max: yr?.max ?? null,
     })
   } catch (err: any) {
-    console.error('metadata facets error', err)
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    return serverError('metadata/facets', err)
   }
 }

@@ -55,8 +55,18 @@ sqlite3 /srv/mcrdb/data/proteins.sqlite "CREATE INDEX IF NOT EXISTS idx_mcrdb_id
   CREATE INDEX IF NOT EXISTS idx_mcrdb_environment ON proteins(mcrdb_environment);
   CREATE INDEX IF NOT EXISTS idx_mcrdb_collection_year ON proteins(mcrdb_collection_year);
   CREATE INDEX IF NOT EXISTS idx_src_country ON proteins(src_country);"
+sqlite3 /srv/mcrdb/data/genomes.sqlite "CREATE INDEX IF NOT EXISTS idx_contigs_nuc ON contigs(nuc_core);
+  CREATE INDEX IF NOT EXISTS idx_contigs_has_mcr ON contigs(has_mcr);"
 sqlite3 /srv/mcrdb/data/mmseqs_index.sqlite "PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE;"
 ```
+
+The index on `contigs(nuc_core)` is not optional either. The location and
+replicon filters test the protein's contig with a correlated subquery, so without
+it any combination of one of those two with any other filter rescans all 3.34
+million contigs for every candidate row: measured as not completing within ten
+minutes for `family=mcr-1&location=plasmid`, and pinning the process so that
+every other request on the server waits with it. With the index the same request
+answers in 0.08 seconds.
 
 The index on `hits(nuc_core, is_mcr)` is not optional. Without it SQLite joins
 the hit table through the class-flag index, and a neighbourhood variant page
@@ -77,6 +87,18 @@ Order matters. `curation/README.md` has the full sequence and says which script
 depends on which; the short version is that `complete_mcr_loci.py` runs before
 `rebuild_contig_cds.py` and `load_neighbourhood_groups.py`, because those two
 place their window on an mcr gene that has coordinates.
+
+`dedupe_tncomp_elements.py` also belongs here. The TnComp results arrive with
+every call repeated three times, so without it the genome view reports three
+times as many transposons per contig as were found.
+
+`build_mmseqs_best_hits.py` belongs to the same step and runs against
+`mmseqs_index.sqlite`. It summarises the nine million raw hits into one best hit
+per family, subfamily and target, which is what the table reads when the
+closest-homolog columns are shown. Without it the application still works and
+says so in the log, but each of those requests aggregates the raw table for over
+a second, and because SQLite runs synchronously that second is a second in which
+the server answers nothing else.
 
 ## 2. Build & run
 

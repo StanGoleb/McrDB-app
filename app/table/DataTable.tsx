@@ -71,9 +71,17 @@ function PaginationBar({ pageIndex, pageSize, pageCount, total, onChange }: {
 
 const PAGE_SIZE_OPTIONS = [10, 20, 30, 50, 100]
 
-export default function DataTable({ data, visibleColumns, total, pageIndex, pageSize, onPaginationChangeAction, sorting: sortingProp, onSortingChange, onSelectionChange }: { data: any[]; visibleColumns?: string[]; total: number; pageIndex: number; pageSize: number; onPaginationChangeAction: (updater: Updater<{ pageIndex: number; pageSize: number }>) => void; sorting?: SortingState; onSortingChange?: (s: SortingState) => void; onSelectionChange?: (selectedTargets: string[]) => void }) {
+export default function DataTable({ data, visibleColumns, total, pageIndex, pageSize, onPaginationChangeAction, sorting: sortingProp, onSortingChange, onSelectionChange, selectionResetKey }: { data: any[]; visibleColumns?: string[]; total: number; pageIndex: number; pageSize: number; onPaginationChangeAction: (updater: Updater<{ pageIndex: number; pageSize: number }>) => void; sorting?: SortingState; onSortingChange?: (s: SortingState) => void; onSelectionChange?: (selectedTargets: string[]) => void; selectionResetKey?: string }) {
   const [internalSorting, setInternalSorting] = React.useState<SortingState>([])
   const [rowSelection, setRowSelection] = React.useState<Record<string, boolean>>({})
+
+  // Selection is keyed by mcrdb_id, so it survives paging through one result set
+  // on purpose. It must not survive a change to the result set itself: rows the
+  // user can no longer see would stay selected and silently join the next bulk
+  // download. The parent bumps this key whenever the query changes.
+  React.useEffect(() => {
+    setRowSelection({})
+  }, [selectionResetKey])
   const sorting = sortingProp ?? internalSorting
   const setSorting = (updaterOrValue: Updater<SortingState>) => {
     if (typeof onSortingChange === 'function') {

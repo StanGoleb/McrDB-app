@@ -33,8 +33,41 @@ export function getDb(name: DbName): any {
 
   const db = new Database(dbPath, { readonly: true, fileMustExist: true })
   db.pragma('busy_timeout = 5000')
+  instrument(db, name)
   cache.set(name, db)
   return db
+}
+
+// Slow-query log.
+//
+// Every query runs synchronously on the single event loop, so one bad plan stops
+// the whole server rather than just its own request. That failure mode is
+// invisible from the outside: the process keeps running and writes nothing. Any
+// statement that takes longer than this is written to the log with its SQL, so a
+// missing index shows up as a log line instead of as an unexplained hang.
+const SLOW_QUERY_MS = Number(process.env.MCRDB_SLOW_QUERY_MS || 1000)
+
+function instrument(db: any, name: DbName) {
+  const prepare = db.prepare.bind(db)
+  db.prepare = (sql: string) => {
+    const stmt = prepare(sql)
+    for (const method of ['all', 'get', 'run'] as const) {
+      const original = stmt[method]
+      if (typeof original !== 'function') continue
+      stmt[method] = function (...args: any[]) {
+        const started = Date.now()
+        try {
+          return original.apply(this, args)
+        } finally {
+          const ms = Date.now() - started
+          if (ms >= SLOW_QUERY_MS) {
+            console.warn(`slow query ${ms}ms on ${name}: ${sql.replace(/\s+/g, ' ').slice(0, 300)}`)
+          }
+        }
+      }
+    }
+    return stmt
+  }
 }
 
 // Location and replicon type are properties of the contig and live in the genome
@@ -79,4 +112,25 @@ export function clampLimit(value: unknown, max = 100000): number | null {
 // contain underscores) matches itself. Use with: LIKE ? ESCAPE '\'
 export function escapeLike(value: string): string {
   return value.replace(/([\\%_])/g, '\\$1')
+}
+
+// --- sortable columns -------------------------------------------------------
+
+// The table offers every returned column as sortable, so the set of columns the
+// server accepts in ORDER BY is read from the schema rather than hand-listed:
+// a hand-written allowlist drifts as soon as a column is added, and the header
+// then looks clickable while the sort is silently dropped. Names come from
+// SQLite itself, never from the request, and membership is still checked before
+// the name reaches the SQL.
+const sortableCache = new Map<string, Set<string>>()
+
+export function sortableColumns(table: string, name: DbName = 'proteins'): Set<string> {
+  const key = `${name}.${table}`
+  let set = sortableCache.get(key)
+  if (!set) {
+    const rows = getDb(name).prepare(`PRAGMA table_info(${table})`).all()
+    set = new Set(rows.map((c: any) => String(c.name)))
+    sortableCache.set(key, set)
+  }
+  return set
 }

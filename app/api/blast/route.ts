@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { serverError } from '@/lib/server/errors'
 import { getDb } from '@/lib/server/db'
 import { searchProtein, MAX_QUERY_LEN } from '@/lib/server/mmseqs'
 
@@ -14,7 +15,13 @@ const NUC_FRACTION_LIMIT = 0.9
 export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => ({}))
-    const raw = String(body?.sequence ?? '').replace(/\r/g, '')
+    // Coercing whatever arrives would turn an array or an object into a string
+    // that then passes the residue checks, so the type is required up front.
+    const submitted = body?.sequence
+    if (submitted !== undefined && submitted !== null && typeof submitted !== 'string') {
+      return NextResponse.json({ error: 'Please paste the sequence as text.' }, { status: 400 })
+    }
+    const raw = (submitted ?? '').replace(/\r/g, '')
     // If FASTA, take the first record and drop its header line; then keep only
     // amino-acid letters (and *), so pasted headers / numbers / gaps are ignored.
     let seqText = raw
@@ -47,7 +54,6 @@ export async function POST(request: Request) {
     const items = hits.map((h) => ({ ...h, ...(meta.get(h.target) || {}) }))
     return NextResponse.json({ queryLength: clean.length, count: items.length, items })
   } catch (err: any) {
-    console.error('blast route error', err)
-    return NextResponse.json({ error: 'Search failed. ' + String(err?.message || err) }, { status: 500 })
+    return serverError('blast', err)
   }
 }

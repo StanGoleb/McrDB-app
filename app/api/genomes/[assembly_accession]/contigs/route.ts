@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { serverError } from '@/lib/server/errors'
 import fs from 'node:fs'
 import path from 'node:path'
 import { getDb } from '@/lib/server/db'
@@ -305,7 +306,6 @@ export async function GET(_request: Request, context: any) {
       contigs: out,
     })
   } catch (err: any) {
-    console.error('genome contigs route error', err)
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    return serverError('genomes/[assembly_accession]/contigs', err)
   }
 }

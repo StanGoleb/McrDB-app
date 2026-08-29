@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { serverError } from '@/lib/server/errors'
 import fs from 'node:fs'
 import path from 'node:path'
 import { getDb } from '@/lib/server/db'
@@ -63,6 +64,6 @@ export async function GET(_request: Request, context: any) {
     const hasClinker = fs.existsSync(path.join(process.env.MCRDB_DATA_DIR || '/data', 'clinker_groups', `g${id}.html`))
     return NextResponse.json({ groupId: id, variants, columns, totalContigs, hasClinker })
   } catch (err: any) {
-    return NextResponse.json({ error: String(err?.message || err) }, { status: 500 })
+    return serverError('group/[id]', err)
   }
 }

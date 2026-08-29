@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { serverError } from '@/lib/server/errors'
 import { getDb } from '@/lib/server/db'
 
 export async function GET(request: Request) {
@@ -16,24 +17,32 @@ export async function GET(request: Request) {
     const families = family ? family.split(',').map((s) => s.trim()).filter(Boolean) : []
     const subfamilies = subfamily ? subfamily.split(',').map((s) => s.trim()).filter(Boolean) : []
 
-    const where: string[] = []
-    const params: any[] = []
-    if (families.length === 1) {
-      where.push('src_mcr_family = ?')
-      params.push(families[0])
-    } else if (families.length > 1) {
-      const ph = families.map(() => '?').join(',')
-      where.push(`src_mcr_family IN (${ph})`)
-      params.push(...families)
+    // These numbers set the bounds of the identity and coverage sliders, so they
+    // have to be measured over the same rows the list shows: with the annotated
+    // filter off, the lineage is read from the closest-homolog call as well.
+    const annotatedOnly = url.searchParams.get('annotatedOnly') !== 'false'
+    const lineage = (values: string[], column: string): string | null => {
+      if (values.length === 0) return null
+      const test = (col: string) =>
+        values.length === 1 ? `${col} = ?` : `${col} IN (${values.map(() => '?').join(',')})`
+      if (annotatedOnly) return test(`src_mcr_${column}`)
+      return `(${test(`src_mcr_${column}`)} OR ${test(`mcrdb_closest_${column}`)})`
     }
 
-    if (subfamilies.length === 1) {
-      where.push('src_mcr_subfamily = ?')
-      params.push(subfamilies[0])
-    } else if (subfamilies.length > 1) {
-      const ph = subfamilies.map(() => '?').join(',')
-      where.push(`src_mcr_subfamily IN (${ph})`)
+    const where: string[] = []
+    const params: any[] = []
+    const familySql = lineage(families, 'family')
+    if (familySql) {
+      where.push(familySql)
+      params.push(...families)
+      if (!annotatedOnly) params.push(...families)
+    }
+
+    const subfamilySql = lineage(subfamilies, 'subfamily')
+    if (subfamilySql) {
+      where.push(subfamilySql)
       params.push(...subfamilies)
+      if (!annotatedOnly) params.push(...subfamilies)
     }
 
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : ''
@@ -42,7 +51,6 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ min_pident: row?.min_pident ?? null, min_qcov: row?.min_qcov ?? null, count: row?.cnt ?? 0 })
   } catch (err: any) {
-    console.error('proteins stats error', err)
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    return serverError('proteins/stats', err)
   }
 }

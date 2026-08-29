@@ -1,5 +1,6 @@
 "use client"
 
+import { DEFAULT_PIDENT_MIN, DEFAULT_QCOV_MIN } from '@/lib/constants'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import MapWrapper from '@/app/components/MapWrapper'
@@ -45,7 +46,7 @@ export default function TablePage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [pageIndex, setPageIndex] = useState(0)
   const [pageSize, setPageSize] = useState(20)
-  const [filters, setFilters] = useState<{ families?: string[]; subfamilies?: string[]; hosts?: string[]; hostGroups?: string[]; environments?: string[]; genera?: string[]; species?: string[]; countries?: string[]; locations?: string[]; replicons?: string[]; yearMin?: number | null; yearMax?: number | null; pidentMin?: number; qcovMin?: number; annotatedOnly?: boolean; similarityEnabled?: boolean }>({ families: [], subfamilies: [], hosts: [], hostGroups: [], environments: [], yearMin: null, yearMax: null, pidentMin: 90, qcovMin: 95, annotatedOnly: true, similarityEnabled: false })
+  const [filters, setFilters] = useState<{ families?: string[]; subfamilies?: string[]; hosts?: string[]; hostGroups?: string[]; environments?: string[]; genera?: string[]; species?: string[]; countries?: string[]; locations?: string[]; replicons?: string[]; yearMin?: number | null; yearMax?: number | null; pidentMin?: number; qcovMin?: number; annotatedOnly?: boolean; similarityEnabled?: boolean }>({ families: [], subfamilies: [], hosts: [], hostGroups: [], environments: [], yearMin: null, yearMax: null, pidentMin: DEFAULT_PIDENT_MIN, qcovMin: DEFAULT_QCOV_MIN, annotatedOnly: true, similarityEnabled: false })
   const [selectedColumns, setSelectedColumns] = useState<string[]>([])
   const [sorting, setSorting] = useState<any[]>([])
   const [targetsSnapshot, setTargetsSnapshot] = useState<string[] | null>(null)
@@ -131,8 +132,8 @@ export default function TablePage() {
       const hosts = h ? h.split(',').map((x) => x.trim()).filter(Boolean) : (persisted?.hosts ?? [])
 
       setFilters((prev) => {
-        const pident = persisted?.pidentMin ?? prev.pidentMin ?? 90
-        const qcov = persisted?.qcovMin ?? prev.qcovMin ?? 95
+        const pident = persisted?.pidentMin ?? prev.pidentMin ?? DEFAULT_PIDENT_MIN
+        const qcov = persisted?.qcovMin ?? prev.qcovMin ?? DEFAULT_QCOV_MIN
         const annotated = persisted?.annotatedOnly ?? prev.annotatedOnly ?? true
         const similarity = persisted?.similarityEnabled ?? prev.similarityEnabled ?? false
         // Facet filters (host group / environment / year range) are persisted too
@@ -334,8 +335,8 @@ export default function TablePage() {
       q.set('family', req.family)
       if (req.subfamily) q.set('subfamily', req.subfamily)
       if (filters.similarityEnabled) {
-        q.set('pident_min', String(filters.pidentMin ?? 90))
-        q.set('qcov_min', String(filters.qcovMin ?? 95))
+        q.set('pident_min', String(filters.pidentMin ?? DEFAULT_PIDENT_MIN))
+        q.set('qcov_min', String(filters.qcovMin ?? DEFAULT_QCOV_MIN))
       }
       const r = await fetch(`/api/mmseqs-hits?${q.toString()}`, { signal })
       if (!r.ok) return [] as MmseqsHitRow[]
@@ -502,8 +503,8 @@ export default function TablePage() {
         if (filters.yearMax != null) params.set('year_max', String(filters.yearMax))
         if (filters.annotatedOnly === false) params.set('annotatedOnly', 'false')
         if (filters.similarityEnabled) {
-          params.set('pident_min', String(filters.pidentMin ?? 90))
-          params.set('qcov_min', String(filters.qcovMin ?? 95))
+          params.set('pident_min', String(filters.pidentMin ?? DEFAULT_PIDENT_MIN))
+          params.set('qcov_min', String(filters.qcovMin ?? DEFAULT_QCOV_MIN))
         }
 
         const sortBy = sorting && sorting.length > 0 ? sorting[0].id : null
@@ -548,6 +549,10 @@ export default function TablePage() {
 
     return () => controller.abort()
   }, [pageIndex, pageSize, filters, sorting, targetsSnapshot, activeCollectionId])
+
+  // Identifies the current result set. Any change to it invalidates a hand-made
+  // row selection, so DataTable drops the selection when this value changes.
+  const selectionResetKey = JSON.stringify([filters, targetsSnapshot?.length ?? null, activeCollectionId])
 
   const handleApplyFilters = async (newFilters: any) => {
     const merged = { ...filters, ...(newFilters as any) }
@@ -831,6 +836,7 @@ export default function TablePage() {
             sorting={sorting}
             onSortingChange={setSorting}
             onSelectionChange={handleSelectionChange}
+            selectionResetKey={selectionResetKey}
           />
         </div>
       </div>

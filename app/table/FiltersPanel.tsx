@@ -1,5 +1,6 @@
 "use client"
 
+import { DEFAULT_PIDENT_MIN, DEFAULT_QCOV_MIN } from '@/lib/constants'
 import { useEffect, useState } from "react"
 import { ChevronDown } from 'lucide-react'
 import { useRouter } from "next/navigation"
@@ -41,7 +42,7 @@ type Props = {
   initialQcovMin?: number
   onApplyAction?: (filters: FiltersPayload) => void
 }
-export default function FiltersPanel({ initialFamilies = null, initialSubfamilies = null, initialHosts = null, initialHostGroups = null, initialEnvironments = null, initialYearMin = null, initialYearMax = null, initialAnnotatedOnly = true, initialSimilarityEnabled = false, initialPidentMin = 90, initialQcovMin = 95, onApplyAction }: Props) {
+export default function FiltersPanel({ initialFamilies = null, initialSubfamilies = null, initialHosts = null, initialHostGroups = null, initialEnvironments = null, initialYearMin = null, initialYearMax = null, initialAnnotatedOnly = true, initialSimilarityEnabled = false, initialPidentMin = DEFAULT_PIDENT_MIN, initialQcovMin = DEFAULT_QCOV_MIN, onApplyAction }: Props) {
   const [indexMap, setIndexMap] = useState<Record<string, string[]>>({})
   const [families, setFamilies] = useState<string[]>([])
   const [selectedFamilies, setSelectedFamilies] = useState<string[]>(initialFamilies ?? [])
@@ -191,6 +192,10 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
         const params = new URLSearchParams()
         if (selectedFamilies.length > 0) params.set('family', selectedFamilies.join(','))
         if (selectedSubfamilies.length > 0) params.set('subfamily', selectedSubfamilies.join(','))
+        // The sliders bound the rows the list will show, and enabling similarity
+        // turns the annotated filter off, so the bounds must be measured the
+        // same way.
+        if (!annotatedOnly) params.set('annotatedOnly', 'false')
         const r = await fetch(`/api/proteins/stats?${params.toString()}`)
         if (!r.ok) return
         const d = await r.json()
@@ -202,7 +207,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
       }
     })()
     return () => { mounted = false }
-  }, [selectedFamilies, selectedSubfamilies])
+  }, [selectedFamilies, selectedSubfamilies, annotatedOnly])
 
   // Enabling similarity implies you're no longer restricting to the depositor's
   // annotation, so it auto-unchecks "show only annotated". The reverse is NOT
@@ -283,7 +288,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
     if (onApplyAction) {
       setSelectedGenera([]); setSelectedSpecies([]); setSelectedCountries([])
       setSelectedLocations([]); setSelectedReplicons([])
-      const payload: FiltersPayload = { families: [], subfamilies: [], hosts: [], hostGroups: [], environments: [], genera: [], species: [], countries: [], locations: [], replicons: [], yearMin: null, yearMax: null, pidentMin: 90, qcovMin: 95, annotatedOnly: true, similarityEnabled: false }
+      const payload: FiltersPayload = { families: [], subfamilies: [], hosts: [], hostGroups: [], environments: [], genera: [], species: [], countries: [], locations: [], replicons: [], yearMin: null, yearMax: null, pidentMin: DEFAULT_PIDENT_MIN, qcovMin: DEFAULT_QCOV_MIN, annotatedOnly: true, similarityEnabled: false }
       onApplyAction(payload)
       try { document.cookie = `mcr_filters=; path=/; max-age=0` } catch (e) {}
       return
@@ -497,6 +502,38 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
               ))}
             </PopoverContent>
           </Popover>
+        </div>
+
+        <div className="flex flex-col w-full">
+          <label className="text-sm text-muted-foreground mb-1">Collection year</label>
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              inputMode="numeric"
+              min={yearRange.min ?? undefined}
+              max={yearRange.max ?? undefined}
+              value={yearMin ?? ''}
+              onChange={(e) => setYearMin(e.target.value === '' ? null : Number(e.target.value))}
+              placeholder={yearRange.min != null ? String(yearRange.min) : 'from'}
+              aria-label="Earliest collection year"
+              className="border-input w-full rounded-md border px-3 py-2 text-sm"
+            />
+            <span className="text-sm text-muted-foreground">to</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={yearRange.min ?? undefined}
+              max={yearRange.max ?? undefined}
+              value={yearMax ?? ''}
+              onChange={(e) => setYearMax(e.target.value === '' ? null : Number(e.target.value))}
+              placeholder={yearRange.max != null ? String(yearRange.max) : 'to'}
+              aria-label="Latest collection year"
+              className="border-input w-full rounded-md border px-3 py-2 text-sm"
+            />
+          </div>
+          <p className="text-xs text-muted-foreground mt-1">
+            Records with no collection year are excluded once a year is set.
+          </p>
         </div>
 
         <div className="flex flex-col w-full">

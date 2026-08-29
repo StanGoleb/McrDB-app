@@ -1,14 +1,12 @@
 'use client'
 
 import * as React from 'react'
+import { geneColor, MCR_FILL, NEUTRAL_FILL } from '@/lib/colors'
 import Link from 'next/link'
 
 type Gene = { start: number; end: number; strand: number; product: string; is_mcr: number }
 type Track = { contig: string; assembly: string; shared: number; jaccard: number; isQuery: boolean; genes: Gene[] }
 
-const PALETTE = ['#2a78d6', '#1baf7a', '#eda100', '#eb6834', '#4a3aa7', '#008300', '#e87ba4', '#0891b2', '#9333ea', '#65a30d', '#0d9488', '#c026d3']
-const MCR_FILL = '#e11d48'
-const OTHER = '#cbd5e1'
 
 const LABEL_W = 210
 const PLOT_W = 720
@@ -35,7 +33,7 @@ export default function SimilaritySynteny({ tracks, productIndex }: { tracks: Tr
   function color(g: Gene) {
     if (g.is_mcr) return MCR_FILL
     const i = productIndex[(g.product || '').trim().toLowerCase()]
-    return i == null ? OTHER : PALETTE[i % PALETTE.length]
+    return geneColor(i)
   }
   function arrow(g: Gene, yMid: number) {
     const x0 = x(g.start)

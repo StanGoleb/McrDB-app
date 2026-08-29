@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { serverError } from '@/lib/server/errors'
 import { getDb } from '@/lib/server/db'
 
 export const runtime = 'nodejs'
@@ -29,6 +30,6 @@ export async function GET(_request: Request, context: any) {
       .all(id, v)
     return NextResponse.json({ groupId: id, variantIdx: v, total, count: items.length, items })
   } catch (err: any) {
-    return NextResponse.json({ error: String(err?.message || err) }, { status: 500 })
+    return serverError('group/[id]/variant/[v]', err)
   }
 }

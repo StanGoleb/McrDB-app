@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { serverError } from '@/lib/server/errors'
 import { getDb, clampPage, clampPageSize, escapeLike } from '@/lib/server/db'
 
 type GenomeRow = {
@@ -87,7 +88,6 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ items: rows.map(shapeGenomeRow), total, environments })
   } catch (err: any) {
-    console.error('genomes route error', err)
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    return serverError('genomes', err)
   }
 }

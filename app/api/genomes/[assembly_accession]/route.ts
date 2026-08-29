@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { serverError } from '@/lib/server/errors'
 import { getDb } from '@/lib/server/db'
 
 function shapeGenomeRow(row: any) {
@@ -36,7 +37,6 @@ export async function GET(_request: Request, context: any) {
 
     return NextResponse.json(shapeGenomeRow(row))
   } catch (err: any) {
-    console.error('genomes detail route error', err)
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    return serverError('genomes/[assembly_accession]', err)
   }
 }

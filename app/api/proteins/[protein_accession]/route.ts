@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { serverError } from '@/lib/server/errors'
 import { getDb, escapeLike } from '@/lib/server/db'
 
 function stripPidentQcov(row: any) {
@@ -35,7 +36,6 @@ export async function GET(_request: Request, context: any) {
 
     return NextResponse.json(stripPidentQcov(row))
   } catch (err: any) {
-    console.error('protein detail route error', err)
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    return serverError('proteins/[protein_accession]', err)
   }
 }

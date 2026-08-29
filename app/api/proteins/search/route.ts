@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { serverError } from '@/lib/server/errors'
 import { getDb, clampLimit } from '@/lib/server/db'
 
 // Full-text search (SQLite FTS5) across organism/strain/host/product/country/
@@ -24,7 +25,6 @@ export async function GET(request: Request) {
     const ids = rows.map((r) => r.mcrdb_id)
     return NextResponse.json({ ids, total: ids.length })
   } catch (err: any) {
-    console.error('proteins search error', err)
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    return serverError('proteins/search', err)
   }
 }

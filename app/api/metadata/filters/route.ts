@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { serverError } from '@/lib/server/errors'
 import { getDb } from '@/lib/server/db'
 
 function sortMcrLabel(a: string, b: string) {
@@ -42,7 +43,6 @@ export async function GET() {
 
     return NextResponse.json(out)
   } catch (err: any) {
-    console.error('metadata filters error', err)
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    return serverError('metadata/filters', err)
   }
 }

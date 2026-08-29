@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server'
-import { getDb, withGenomes, clampPage, clampPageSize } from '@/lib/server/db'
-import { cleanupExpired, saveTargetsToken, loadTargetsToken, DIRECT_LIMIT, MAX_TARGETS, ALLOWED_SORT_COLUMNS } from '@/lib/server/targets'
+import { serverError } from '@/lib/server/errors'
+import { ID_LIST_CLAUSE, idListParams } from '@/lib/server/idlist'
+import { getDb, withGenomes, clampPage, clampPageSize , sortableColumns } from '@/lib/server/db'
+import { buildFacetWhere, buildThresholdWhere } from '@/lib/server/facets'
+import { cleanupExpired, saveTargetsToken, loadTargetsToken, DIRECT_LIMIT, MAX_TARGETS } from '@/lib/server/targets'
 
 function stripPidentQcov(row: any) {
   // drop the internal mmseqs query-vs-target metrics from list output
@@ -52,52 +55,6 @@ function buildHostWhere(hosts: string[]) {
   }
 }
 
-// Faceted filters on normalized columns (independent of family/subfamily):
-// host_group, environment (multi-select), and a collection-year range.
-function buildFacetWhere(url: URL) {
-  const where: string[] = []
-  const params: any[] = []
-  const addIn = (param: string, col: string) => {
-    const raw = url.searchParams.get(param)
-    if (!raw) return
-    const vals = raw.split(',').map((s) => s.trim()).filter(Boolean)
-    if (vals.length === 1) { where.push(`${col} = ?`); params.push(vals[0]) }
-    else if (vals.length > 1) { where.push(`${col} IN (${vals.map(() => '?').join(',')})`); params.push(...vals) }
-  }
-  addIn('host_group', 'mcrdb_host_group')
-  addIn('environment', 'mcrdb_environment')
-  addIn('genus', 'mcrdb_genus')
-  addIn('species', 'mcrdb_species')
-  addIn('country', 'src_country')
-
-  // Location and replicon describe the contig, so they are applied as an
-  // existence test against the genome database: keep the record when any contig
-  // it is linked to matches. The accession is stripped of its RefSeq prefix and
-  // version to match nuc_core.
-  const nucCore = "REPLACE(REPLACE(REPLACE(src_nucleotide_accession,'NZ_',''),'NC_',''),'NG_','')"
-  const bare = `SUBSTR(${nucCore}, 1, CASE WHEN INSTR(${nucCore}, '.') > 0 THEN INSTR(${nucCore}, '.') - 1 ELSE LENGTH(${nucCore}) END)`
-
-  const locations = (url.searchParams.get('location') || '').split(',').map((s) => s.trim()).filter(Boolean)
-  if (locations.length) {
-    where.push(`EXISTS (SELECT 1 FROM gen.contigs c WHERE c.nuc_core = ${bare}
-                        AND c.genomad_classification IN (${locations.map(() => '?').join(',')}))`)
-    params.push(...locations)
-  }
-
-  const replicons = (url.searchParams.get('replicon') || '').split(',').map((s) => s.trim()).filter(Boolean)
-  if (replicons.length) {
-    // mob_rep_type is a comma-separated list, so match the name as a member of it
-    const clause = replicons.map(() => `(',' || REPLACE(c.mob_rep_type, ', ', ',') || ',') LIKE ?`).join(' OR ')
-    where.push(`EXISTS (SELECT 1 FROM gen.contigs c WHERE c.nuc_core = ${bare} AND (${clause}))`)
-    params.push(...replicons.map((r) => `%,${r},%`))
-  }
-  const ymin = Number(url.searchParams.get('year_min') || '')
-  const ymax = Number(url.searchParams.get('year_max') || '')
-  if (Number.isFinite(ymin) && ymin > 0) { where.push('mcrdb_collection_year >= ?'); params.push(ymin) }
-  if (Number.isFinite(ymax) && ymax > 0) { where.push('mcrdb_collection_year <= ?'); params.push(ymax) }
-  return { where, params }
-}
-
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url)
@@ -125,14 +82,13 @@ export async function GET(request: Request) {
       const offset = (page - 1) * pageSize
       const sortBy = url.searchParams.get('sortBy')
       const sortDir = url.searchParams.get('sortDir') === 'desc' ? 'DESC' : 'ASC'
-      const allowedSortColumns = ALLOWED_SORT_COLUMNS
+      const allowedSortColumns = sortableColumns('proteins')
 
       // Build WHERE for targets (match the stable mcrdb_id or any source accession)
-      const ph = targets.map(() => '?').join(',')
       const whereClauses: string[] = []
       const params: any[] = []
-      whereClauses.push(`(mcrdb_id IN (${ph}) OR src_protein_accession IN (${ph}))`)
-      params.push(...targets, ...targets)
+      whereClauses.push(ID_LIST_CLAUSE)
+      params.push(...idListParams(targets))
       if (hosts.length > 0) {
         const hostPh = hosts.map(() => '?').join(',')
         whereClauses.push(`mcrdb_host_common IN (${hostPh})`)
@@ -195,8 +151,6 @@ export async function GET(request: Request) {
     if (familyParam || subfamilyParam) {
       const hostsParam = url.searchParams.get('host')
       const annotatedOnly = url.searchParams.get('annotatedOnly') !== 'false'
-      const pidentMin = Number(url.searchParams.get('pident_min') || '0')
-      const qcovMin = Number(url.searchParams.get('qcov_min') || '0')
 
       const families = familyParam ? familyParam.split(',').map((s) => s.trim()).filter(Boolean) : []
       const subfamilies = subfamilyParam ? subfamilyParam.split(',').map((s) => s.trim()).filter(Boolean) : []
@@ -208,22 +162,14 @@ export async function GET(request: Request) {
 
       const sortBy = url.searchParams.get('sortBy')
       const sortDir = url.searchParams.get('sortDir') === 'desc' ? 'DESC' : 'ASC'
-      const allowedSortColumns = ALLOWED_SORT_COLUMNS
+      const allowedSortColumns = sortableColumns('proteins')
       const offset = (page - 1) * pageSize
 
       const facet = buildFacetWhere(url)
       if (annotatedOnly) {
-        const where: string[] = [annotatedLineage.sql, hostWhere.sql, ...facet.where].filter(Boolean)
-        const params: any[] = [...annotatedLineage.params, ...hostWhere.params, ...facet.params]
-
-        if (!Number.isNaN(pidentMin) && pidentMin > 0) {
-          where.push('mcrdb_closest_pident >= ?')
-          params.push(pidentMin)
-        }
-        if (!Number.isNaN(qcovMin) && qcovMin > 0) {
-          where.push('mcrdb_closest_qcov >= ?')
-          params.push(qcovMin)
-        }
+        const threshold = buildThresholdWhere(url)
+        const where: string[] = [annotatedLineage.sql, hostWhere.sql, ...facet.where, ...threshold.where].filter(Boolean)
+        const params: any[] = [...annotatedLineage.params, ...hostWhere.params, ...facet.params, ...threshold.params]
 
         const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''
         const totalStmt = db.prepare(`SELECT COUNT(*) as cnt FROM proteins ${whereSql}`)
@@ -242,21 +188,17 @@ export async function GET(request: Request) {
         return NextResponse.json({ items, total })
       }
 
-      // facet filters (host_group / environment / year range) apply to both
-      // halves of the union, same as in the annotated-only branch above
-      const annotatedWhere: string[] = [annotatedLineage.sql, hostWhere.sql, ...facet.where].filter(Boolean)
-      const annotatedParams: any[] = [...annotatedLineage.params, ...hostWhere.params, ...facet.params]
+      // The faceted filters and the identity thresholds apply to both halves of
+      // the union. The threshold tests mcrdb_closest_pident, which every row
+      // carries whether or not it also has a source annotation, so exempting the
+      // annotated half would return rows below the requested minimum.
+      const threshold = buildThresholdWhere(url)
 
-      const closestWhere: string[] = [closestLineage.sql, hostWhere.sql, ...facet.where].filter(Boolean)
-      const closestParams: any[] = [...closestLineage.params, ...hostWhere.params, ...facet.params]
-      if (!Number.isNaN(pidentMin) && pidentMin > 0) {
-        closestWhere.push('mcrdb_closest_pident >= ?')
-        closestParams.push(pidentMin)
-      }
-      if (!Number.isNaN(qcovMin) && qcovMin > 0) {
-        closestWhere.push('mcrdb_closest_qcov >= ?')
-        closestParams.push(qcovMin)
-      }
+      const annotatedWhere: string[] = [annotatedLineage.sql, hostWhere.sql, ...facet.where, ...threshold.where].filter(Boolean)
+      const annotatedParams: any[] = [...annotatedLineage.params, ...hostWhere.params, ...facet.params, ...threshold.params]
+
+      const closestWhere: string[] = [closestLineage.sql, hostWhere.sql, ...facet.where, ...threshold.where].filter(Boolean)
+      const closestParams: any[] = [...closestLineage.params, ...hostWhere.params, ...facet.params, ...threshold.params]
 
       const annotatedSql = `SELECT * FROM proteins WHERE ${annotatedWhere.join(' AND ')}`
       const closestSql = `SELECT * FROM proteins WHERE ${closestWhere.join(' AND ')}`
@@ -282,8 +224,9 @@ export async function GET(request: Request) {
     const hostsParam = url.searchParams.get('host')
     const hosts = hostsParam ? hostsParam.split(',').map((s) => s.trim()).filter(Boolean) : []
     const facet = buildFacetWhere(url)
-    const where: string[] = [...facet.where]
-    const params: any[] = [...facet.params]
+    const threshold = buildThresholdWhere(url)
+    const where: string[] = [...facet.where, ...threshold.where]
+    const params: any[] = [...facet.params, ...threshold.params]
     if (hosts.length > 0) {
       where.push(`mcrdb_host_common IN (${hosts.map(() => '?').join(',')})`)
       params.push(...hosts)
@@ -296,7 +239,7 @@ export async function GET(request: Request) {
 
     const sortBy = url.searchParams.get('sortBy')
     const sortDir = url.searchParams.get('sortDir') === 'desc' ? 'DESC' : 'ASC'
-    const allowedSortColumns = ALLOWED_SORT_COLUMNS
+    const allowedSortColumns = sortableColumns('proteins')
 
     let sql = `SELECT * FROM proteins ${whereSql}`
     if (sortBy && allowedSortColumns.has(sortBy)) {
@@ -310,8 +253,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ items, total })
   } catch (err: any) {
-    console.error('proteins route error', err)
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    return serverError('proteins', err)
   }
 }
 
@@ -352,9 +294,8 @@ export async function POST(request: Request) {
     if (token) {
       const tlist = await loadTargetsToken(token)
       if (tlist && tlist.length > 0) {
-        const placeholders = tlist.map(() => '?').join(',')
-        const stmt = db.prepare(`SELECT * FROM proteins WHERE (mcrdb_id IN (${placeholders}) OR src_protein_accession IN (${placeholders}))${hostClause}`)
-        const fetched = stmt.all(...tlist, ...tlist, ...hosts)
+        const stmt = db.prepare(`SELECT * FROM proteins WHERE ${ID_LIST_CLAUSE}${hostClause}`)
+        const fetched = stmt.all(...idListParams(tlist), ...hosts)
         const map = new Map<string, any[]>()
         for (const r of fetched) {
           const acc = r.src_protein_accession != null ? String(r.src_protein_accession) : null
@@ -378,9 +319,8 @@ export async function POST(request: Request) {
         }
       }
     } else if (targets && targets.length > 0) {
-      const placeholders = targets.map(() => '?').join(',')
-      const stmt = db.prepare(`SELECT * FROM proteins WHERE (mcrdb_id IN (${placeholders}) OR src_protein_accession IN (${placeholders}))${hostClause}`)
-      const fetched = stmt.all(...targets, ...targets, ...hosts)
+      const stmt = db.prepare(`SELECT * FROM proteins WHERE ${ID_LIST_CLAUSE}${hostClause}`)
+      const fetched = stmt.all(...idListParams(targets), ...hosts)
       const map = new Map<string, any[]>()
       for (const r of fetched) {
         const acc = r.src_protein_accession != null ? String(r.src_protein_accession) : null
@@ -407,15 +347,14 @@ export async function POST(request: Request) {
     // if sort requested for POST with targets, honor it via SQL path
     const sortBy = typeof body.sortBy === 'string' ? body.sortBy : null
     const sortDir = String(body.sortDir || '').toLowerCase() === 'desc' ? 'DESC' : 'ASC'
-    const allowedSortColumns = ALLOWED_SORT_COLUMNS
+    const allowedSortColumns = sortableColumns('proteins')
 
     if (sortBy && allowedSortColumns.has(sortBy) && targets && targets.length > 0) {
       // Build base WHERE and params for the provided ids/accessions
-      const ph = targets.map(() => '?').join(',')
       const whereClauses: string[] = []
       const params: any[] = []
-      whereClauses.push(`(mcrdb_id IN (${ph}) OR src_protein_accession IN (${ph}))`)
-      params.push(...targets, ...targets)
+      whereClauses.push(ID_LIST_CLAUSE)
+      params.push(...idListParams(targets))
       if (hosts.length > 0) {
         const hostPh = hosts.map(() => '?').join(',')
         whereClauses.push(`mcrdb_host_common IN (${hostPh})`)
@@ -451,8 +390,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ items: rowsOrdered, total })
   } catch (err: any) {
-    console.error('proteins POST route error', err)
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    return serverError('proteins', err)
   }
 }
 

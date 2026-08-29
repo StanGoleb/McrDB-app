@@ -133,12 +133,39 @@ function compileOne(c: Condition, params: any[], unknown: string[]): string | nu
 // `unknownFields` lists condition fields the compiler does not understand.
 // Callers must treat a non-empty list as an error: those conditions compile to
 // nothing, so silently running the query would return the unfiltered table.
-export function compileQuery(conditions: Condition[] | undefined | null): { sql: string; params: any[]; unknownFields: string[] } {
+// Conditions arrive as parsed JSON, so nothing about their shape is guaranteed.
+// A scalar value is accepted in whatever JSON type it came as (a year sent as a
+// number is still a year) and normalised to a string; anything the compiler
+// cannot read as a scalar is reported so the caller can answer 400 rather than
+// throwing inside the compiler.
+function normaliseCondition(c: any, invalid: string[]): Condition | null {
+  if (c === null || typeof c !== 'object' || Array.isArray(c)) {
+    invalid.push('condition must be an object')
+    return null
+  }
+  if (typeof c.field !== 'string' || !c.field.trim()) {
+    invalid.push('condition is missing a field name')
+    return null
+  }
+  const scalar = (v: any, key: string): string | undefined => {
+    if (v === undefined || v === null) return undefined
+    if (typeof v === 'string') return v
+    if (typeof v === 'number' || typeof v === 'boolean') return String(v)
+    invalid.push(`${c.field}: ${key} must be a string or a number`)
+    return undefined
+  }
+  return { ...c, value: scalar(c.value, 'value'), value2: scalar(c.value2, 'value2') }
+}
+
+export function compileQuery(conditions: Condition[] | undefined | null): { sql: string; params: any[]; unknownFields: string[]; invalidConditions: string[] } {
   const params: any[] = []
   const unknownFields: string[] = []
-  if (!Array.isArray(conditions) || conditions.length === 0) return { sql: '1=1', params, unknownFields }
+  const invalidConditions: string[] = []
+  if (!Array.isArray(conditions) || conditions.length === 0) return { sql: '1=1', params, unknownFields, invalidConditions }
   let expr = ''
-  for (const c of conditions) {
+  for (const raw of conditions) {
+    const c = normaliseCondition(raw, invalidConditions)
+    if (!c) continue
     const part = compileOne(c, params, unknownFields)
     if (!part) continue
     if (!expr) expr = part
@@ -147,7 +174,7 @@ export function compileQuery(conditions: Condition[] | undefined | null): { sql:
       expr = `(${expr}) ${conn} (${part})`
     }
   }
-  return { sql: expr || '1=1', params, unknownFields }
+  return { sql: expr || '1=1', params, unknownFields, invalidConditions }
 }
 
 // Parse a "smart" search line into conditions.

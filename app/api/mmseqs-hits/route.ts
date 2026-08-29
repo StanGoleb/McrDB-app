@@ -1,5 +1,20 @@
 import { NextResponse } from 'next/server'
+import { serverError } from '@/lib/server/errors'
 import { getDb, clampLimit } from '@/lib/server/db'
+
+// The summary table is produced by the curation step, so a database that has not
+// been through it still works, just slower. Checked once per process.
+let bestHitsPresent: boolean | null = null
+function hasBestHits(db: any): boolean {
+  if (bestHitsPresent === null) {
+    const row = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mmseqs_best_hits'").get()
+    bestHitsPresent = Boolean(row)
+    if (!bestHitsPresent) {
+      console.warn('mmseqs_best_hits missing: falling back to the live aggregate (run app/curation/build_mmseqs_best_hits.py)')
+    }
+  }
+  return bestHitsPresent
+}
 
 export async function GET(request: Request) {
   try {
@@ -16,19 +31,30 @@ export async function GET(request: Request) {
 
     const db = getDb('mmseqs_index')
 
+    // Without thresholds the answer is the same on every call, so it is read
+    // from the summary table built by app/curation/build_mmseqs_best_hits.py:
+    // aggregating the 9M raw hits live takes over a second, and every query on
+    // this server is synchronous, so that second stalls all other requests.
+    // Thresholds change which hit is best, so those requests still aggregate the
+    // raw table.
+    const unfiltered = pidentMin <= 0 && qcovMin <= 0
+    const source = unfiltered && hasBestHits(db) ? 'mmseqs_best_hits' : 'mmseqs_hits'
+
     const whereClauses: string[] = ['family = ?']
     const params: any[] = [family]
     if (subfamily) {
       whereClauses.push('subfamily = ?')
       params.push(subfamily)
     }
-    whereClauses.push('pident >= ?')
-    params.push(pidentMin)
-    whereClauses.push('qcov >= ?')
-    params.push(qcovMin)
+    if (source === 'mmseqs_hits') {
+      whereClauses.push('pident >= ?')
+      params.push(pidentMin)
+      whereClauses.push('qcov >= ?')
+      params.push(qcovMin)
+    }
 
     let sql = `SELECT target, MAX(pident) AS pident, MAX(qcov) AS qcov
-               FROM mmseqs_hits
+               FROM ${source}
                WHERE ${whereClauses.join(' AND ')}
                GROUP BY target
                ORDER BY pident DESC`
@@ -48,7 +74,6 @@ export async function GET(request: Request) {
 
     return NextResponse.json(out)
   } catch (err: any) {
-    console.error('mmseqs-hits error', err)
-    return new Response(JSON.stringify({ error: String(err) }), { status: 500 })
+    return serverError('mmseqs-hits', err)
   }
 }

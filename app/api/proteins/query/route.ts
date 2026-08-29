@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
-import { getDb, clampPage, clampPageSize } from '@/lib/server/db'
-import { ALLOWED_SORT_COLUMNS } from '@/lib/server/targets'
+import { serverError } from '@/lib/server/errors'
+import { getDb, clampPage, clampPageSize , sortableColumns } from '@/lib/server/db'
 import { compileQuery, KNOWN_FIELDS, type Condition } from '@/lib/server/query'
 
 function stripPidentQcov(row: any) {
@@ -16,7 +16,13 @@ export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => ({}))
     const conditions: Condition[] = Array.isArray(body.conditions) ? body.conditions : []
-    const { sql: whereSql, params, unknownFields } = compileQuery(conditions)
+    const { sql: whereSql, params, unknownFields, invalidConditions } = compileQuery(conditions)
+    if (invalidConditions.length > 0) {
+      return NextResponse.json(
+        { error: `Malformed search condition(s): ${[...new Set(invalidConditions)].join('; ')}.` },
+        { status: 400 },
+      )
+    }
     if (unknownFields.length > 0) {
       return NextResponse.json(
         { error: `Unknown search field(s): ${[...new Set(unknownFields)].join(', ')}. Valid fields: ${[...KNOWN_FIELDS].join(', ')}.` },
@@ -42,13 +48,12 @@ export async function POST(request: Request) {
     const sortDir = String(body.sortDir || '').toLowerCase() === 'desc' ? 'DESC' : 'ASC'
 
     let sql = `SELECT * FROM proteins WHERE ${whereSql}`
-    if (sortBy && ALLOWED_SORT_COLUMNS.has(sortBy)) sql += ` ORDER BY ${sortBy} ${sortDir}`
+    if (sortBy && sortableColumns('proteins').has(sortBy)) sql += ` ORDER BY ${sortBy} ${sortDir}`
     sql += ' LIMIT ? OFFSET ?'
 
     const rows = db.prepare(sql).all(...params, pageSize, offset)
     return NextResponse.json({ items: rows.map(stripPidentQcov), total })
   } catch (err: any) {
-    console.error('proteins query route error', err)
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    return serverError('proteins/query', err)
   }
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { serverError } from '@/lib/server/errors'
 import { getDb, clampPage, clampPageSize, escapeLike } from '@/lib/server/db'
 
 export const runtime = 'nodejs'
@@ -131,6 +132,6 @@ export async function GET(request: Request) {
       totalContigs,
     })
   } catch (err: any) {
-    return NextResponse.json({ error: String(err?.message || err) }, { status: 500 })
+    return serverError('neighborhoods', err)
   }
 }

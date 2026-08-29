@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { serverError } from '@/lib/server/errors'
 import { NEIGHBOURHOOD_FLANK_BP } from '@/lib/constants'
 import { getDb } from '@/lib/server/db'
 
@@ -93,6 +94,6 @@ export async function GET(_request: Request, context: any) {
 
     return NextResponse.json({ contig, count: ranked.length, tracks, productIndex })
   } catch (err: any) {
-    return NextResponse.json({ error: String(err?.message || err) }, { status: 500 })
+    return serverError('similar/[contig]', err)
   }
 }

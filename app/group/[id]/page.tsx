@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { geneColor, MCR_FILL, NEUTRAL_FILL } from '@/lib/colors'
 import { LoadingNote } from '@/components/ui/loading-note'
 import { useParams } from 'next/navigation'
 import GroupSynteny from './GroupSynteny'
@@ -12,10 +13,6 @@ type Gene = { rel_start: number; rel_end: number; strand: number; cluster: strin
 type Variant = { contig: string; assembly: string; size: number; variantIdx: number; genes: Gene[] }
 type Column = { cluster: string; label: string; median: number; isMcr: boolean }
 
-const PALETTE = ['#2a78d6', '#1baf7a', '#eda100', '#eb6834', '#4a3aa7', '#008300', '#e87ba4', '#0891b2',
-  '#9333ea', '#65a30d', '#0d9488', '#c026d3', '#b45309', '#1d4ed8', '#15803d', '#be123c']
-const MCR_FILL = '#e11d48'
-const NEUTRAL = '#cbd5e1'
 
 export default function GroupPage() {
   const params = useParams()
@@ -41,7 +38,7 @@ export default function GroupPage() {
   const colorOf = React.useCallback((g: Gene) => {
     if (g.is_mcr) return MCR_FILL
     const i = colorIdx[g.cluster]
-    return i == null ? NEUTRAL : PALETTE[i % PALETTE.length]
+    return geneColor(i)
   }, [colorIdx])
 
   return (

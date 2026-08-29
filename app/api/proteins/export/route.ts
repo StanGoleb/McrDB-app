@@ -1,17 +1,10 @@
-import { getDb } from '@/lib/server/db'
+import { withGenomes } from '@/lib/server/db'
+import { csvResponse } from '@/lib/server/csv'
+import { serverError } from '@/lib/server/errors'
+import { ID_LIST_CLAUSE, idListParams } from '@/lib/server/idlist'
+import { buildFacetWhere, buildThresholdWhere } from '@/lib/server/facets'
 import { cleanupExpired, loadTargetsToken } from '@/lib/server/targets'
 
-function toCsv(rows: any[], columns: string[]) {
-  const esc = (v: any) => {
-    if (v === null || v === undefined) return ''
-    const s = String(v)
-    if (s.includes(',') || s.includes('"') || s.includes('\n')) return '"' + s.replace(/"/g, '""') + '"'
-    return s
-  }
-  const header = columns.join(',')
-  const lines = rows.map(r => columns.map(c => esc(r[c])).join(','))
-  return [header, ...lines].join('\n')
-}
 
 function buildValueClause(column: string, values: string[]) {
   if (values.length === 1) {
@@ -56,25 +49,24 @@ function buildHostWhere(hosts: string[]) {
   }
 }
 
-// Faceted filters (host_group / environment / year range), mirrors the
-// listing route so an export matches what the table shows.
-function buildFacetWhere(url: URL) {
-  const where: string[] = []
-  const params: any[] = []
-  const addIn = (param: string, col: string) => {
-    const raw = url.searchParams.get(param)
-    if (!raw) return
-    const vals = raw.split(',').map((s) => s.trim()).filter(Boolean)
-    if (vals.length === 1) { where.push(`${col} = ?`); params.push(vals[0]) }
-    else if (vals.length > 1) { where.push(`${col} IN (${vals.map(() => '?').join(',')})`); params.push(...vals) }
-  }
-  addIn('host_group', 'mcrdb_host_group')
-  addIn('environment', 'mcrdb_environment')
-  const ymin = Number(url.searchParams.get('year_min') || '')
-  const ymax = Number(url.searchParams.get('year_max') || '')
-  if (Number.isFinite(ymin) && ymin > 0) { where.push('mcrdb_collection_year >= ?'); params.push(ymin) }
-  if (Number.isFinite(ymax) && ymax > 0) { where.push('mcrdb_collection_year <= ?'); params.push(ymax) }
-  return { where, params }
+// Column names in table order. Used as the header when a filter matches nothing,
+// so an empty result still downloads as a readable CSV rather than a blank file.
+function tableColumns(db: any): string[] {
+  return db.prepare('PRAGMA table_info(proteins)')
+    .all()
+    .map((c: any) => String(c.name))
+    .filter((n: string) => n !== 'mcrdb_pident' && n !== 'mcrdb_qcov')
+}
+
+// A requested column list is intersected with the real columns, so a caller can
+// choose and order the columns but cannot invent a header or ask for one of the
+// internal match metrics that the listing strips.
+function chooseColumns(db: any, requested: string[] | null): string[] {
+  const available = tableColumns(db)
+  if (!requested || requested.length === 0) return available
+  const allowed = new Set(available)
+  const picked = requested.filter((c) => allowed.has(c))
+  return picked.length > 0 ? picked : available
 }
 
 export async function GET(request: Request) {
@@ -84,14 +76,12 @@ export async function GET(request: Request) {
     const tokenParam = url.searchParams.get('token')
     const columnsParam = url.searchParams.get('columns')
 
-    const db = getDb('proteins')
+    const db = withGenomes('proteins')
 
     const columns = columnsParam ? columnsParam.split(',').map(s => s.trim()).filter(Boolean) : null
     const familyParam = url.searchParams.get('family')
     const subfamilyParam = url.searchParams.get('subfamily')
     const hostsParam = url.searchParams.get('host')
-    const pidentMinParam = url.searchParams.get('pident_min')
-    const qcovMinParam = url.searchParams.get('qcov_min')
 
     let rows: any[] = []
 
@@ -102,9 +92,8 @@ export async function GET(request: Request) {
       if (Math.random() < 0.01) void cleanupExpired()
       const tlist = await loadTargetsToken(tokenParam)
       if (tlist && tlist.length > 0) {
-        const placeholders = tlist.map(() => '?').join(',')
-        const stmt = db.prepare(`SELECT * FROM proteins WHERE (mcrdb_id IN (${placeholders}) OR src_protein_accession IN (${placeholders}))`)
-        const fetched = stmt.all(...tlist, ...tlist)
+        const stmt = db.prepare(`SELECT * FROM proteins WHERE ${ID_LIST_CLAUSE}`)
+        const fetched = stmt.all(...idListParams(tlist))
 
         const map = new Map<string, any[]>()
         for (const r of fetched) {
@@ -131,9 +120,8 @@ export async function GET(request: Request) {
     } else if (targetsParam) {
       const targets = targetsParam.split(',').map(s => s.trim()).filter(Boolean)
       if (targets.length > 0) {
-        const placeholders = targets.map(() => '?').join(',')
-        const stmt = db.prepare(`SELECT * FROM proteins WHERE (mcrdb_id IN (${placeholders}) OR src_protein_accession IN (${placeholders}))`)
-        const fetched = stmt.all(...targets, ...targets)
+        const stmt = db.prepare(`SELECT * FROM proteins WHERE ${ID_LIST_CLAUSE}`)
+        const fetched = stmt.all(...idListParams(targets))
 
         // Build map and preserve order of requested targets (support id or accession)
         const map = new Map<string, any[]>()
@@ -160,8 +148,6 @@ export async function GET(request: Request) {
         }
       }
     } else if (familyParam || subfamilyParam) {
-      const pidentMin = Number(pidentMinParam || '0')
-      const qcovMin = Number(qcovMinParam || '0')
       const annotatedOnly = url.searchParams.get('annotatedOnly') !== 'false'
 
       const families = familyParam ? familyParam.split(',').map((s) => s.trim()).filter(Boolean) : []
@@ -174,17 +160,9 @@ export async function GET(request: Request) {
       const facet = buildFacetWhere(url)
 
       if (annotatedOnly) {
-        const where: string[] = [annotatedLineage.sql, hostWhere.sql, ...facet.where].filter(Boolean)
-        const params: any[] = [...annotatedLineage.params, ...hostWhere.params, ...facet.params]
-
-        if (!Number.isNaN(pidentMin) && pidentMin > 0) {
-          where.push('mcrdb_closest_pident >= ?')
-          params.push(pidentMin)
-        }
-        if (!Number.isNaN(qcovMin) && qcovMin > 0) {
-          where.push('mcrdb_closest_qcov >= ?')
-          params.push(qcovMin)
-        }
+        const threshold = buildThresholdWhere(url)
+        const where: string[] = [annotatedLineage.sql, hostWhere.sql, ...facet.where, ...threshold.where].filter(Boolean)
+        const params: any[] = [...annotatedLineage.params, ...hostWhere.params, ...facet.params, ...threshold.params]
 
         const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''
         const stmt = db.prepare(`SELECT * FROM proteins ${whereSql}`)
@@ -194,19 +172,14 @@ export async function GET(request: Request) {
           return rest
         })
       } else {
-        const annotatedWhere: string[] = [annotatedLineage.sql, hostWhere.sql, ...facet.where].filter(Boolean)
-        const annotatedParams: any[] = [...annotatedLineage.params, ...hostWhere.params, ...facet.params]
+        // Both halves take the thresholds, matching the listing route.
+        const threshold = buildThresholdWhere(url)
 
-        const closestWhere: string[] = [closestLineage.sql, hostWhere.sql, ...facet.where].filter(Boolean)
-        const closestParams: any[] = [...closestLineage.params, ...hostWhere.params, ...facet.params]
-        if (!Number.isNaN(pidentMin) && pidentMin > 0) {
-          closestWhere.push('mcrdb_closest_pident >= ?')
-          closestParams.push(pidentMin)
-        }
-        if (!Number.isNaN(qcovMin) && qcovMin > 0) {
-          closestWhere.push('mcrdb_closest_qcov >= ?')
-          closestParams.push(qcovMin)
-        }
+        const annotatedWhere: string[] = [annotatedLineage.sql, hostWhere.sql, ...facet.where, ...threshold.where].filter(Boolean)
+        const annotatedParams: any[] = [...annotatedLineage.params, ...hostWhere.params, ...facet.params, ...threshold.params]
+
+        const closestWhere: string[] = [closestLineage.sql, hostWhere.sql, ...facet.where, ...threshold.where].filter(Boolean)
+        const closestParams: any[] = [...closestLineage.params, ...hostWhere.params, ...facet.params, ...threshold.params]
 
         const annotatedSql = `SELECT * FROM proteins WHERE ${annotatedWhere.join(' AND ')}`
         const closestSql = `SELECT * FROM proteins WHERE ${closestWhere.join(' AND ')}`
@@ -219,22 +192,32 @@ export async function GET(request: Request) {
       }
 
     } else {
-      // full table export (not great for large datasets)
-      const stmt = db.prepare('SELECT * FROM proteins')
-      const fetched = stmt.all()
-      rows = fetched.map((r: any) => {
-        const { mcrdb_pident, mcrdb_qcov, ...rest } = r
-        return rest
-      })
+      // No family or subfamily selected, so there is no lineage distinction to
+      // draw: apply the host and faceted filters exactly as the listing route's
+      // default branch does, so the file matches the table it came from. With no
+      // filters at all this is still a full-table export.
+      const hosts = hostsParam ? hostsParam.split(',').map((s) => s.trim()).filter(Boolean) : []
+      const facet = buildFacetWhere(url)
+      const threshold = buildThresholdWhere(url)
+      const where: string[] = [...facet.where, ...threshold.where]
+      const params: any[] = [...facet.params, ...threshold.params]
+      if (hosts.length > 0) {
+        where.push(`mcrdb_host_common IN (${hosts.map(() => '?').join(',')})`)
+        params.push(...hosts)
+      }
+      const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''
+      // This is the branch that can return the whole table, so rows are pulled
+      // one at a time and written straight to the response instead of being
+      // collected into an array first.
+      const stmt = db.prepare(`SELECT * FROM proteins ${whereSql}`)
+      const cols = chooseColumns(db, columns)
+      return csvResponse(stmt.iterate(...params) as Iterable<any>, cols)
     }
 
-    const cols = columns || (rows.length > 0 ? Object.keys(rows[0]) : [])
-    const csv = toCsv(rows, cols)
-
-    return new Response(csv, { status: 200, headers: { 'Content-Type': 'text/csv' } })
+    const cols = chooseColumns(db, columns)
+    return csvResponse(rows, cols)
   } catch (err: any) {
-    console.error('proteins export error', err)
-    return new Response(String(err), { status: 500 })
+    return serverError('proteins/export', err)
   }
 }
 
@@ -242,7 +225,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => ({}))
 
-    const db = getDb('proteins')
+    const db = withGenomes('proteins')
 
     const columns = Array.isArray(body.columns) ? body.columns.map((s: any) => String(s).trim()).filter(Boolean) : null
 
@@ -254,9 +237,8 @@ export async function POST(request: Request) {
     // matching rows, matching on protein_accession OR protein_id, preserving the
     // requested order - mirrors the listing route.
     const resolveOrdered = (idList: string[]) => {
-      const placeholders = idList.map(() => '?').join(',')
-      const stmt = db.prepare(`SELECT * FROM proteins WHERE (mcrdb_id IN (${placeholders}) OR src_protein_accession IN (${placeholders}))`)
-      const fetched = stmt.all(...idList, ...idList)
+      const stmt = db.prepare(`SELECT * FROM proteins WHERE ${ID_LIST_CLAUSE}`)
+      const fetched = stmt.all(...idListParams(idList))
       const map = new Map<string, any[]>()
       for (const r of fetched) {
         const acc = r.src_protein_accession != null ? String(r.src_protein_accession) : null
@@ -281,19 +263,14 @@ export async function POST(request: Request) {
       rows = resolveOrdered(targets)
     } else {
       const stmt = db.prepare('SELECT * FROM proteins')
-      const fetched = stmt.all()
-      rows = fetched.map((r: any) => {
-        const { mcrdb_pident, mcrdb_qcov, ...rest } = r
-        return rest
-      })
+      const cols = chooseColumns(db, columns)
+      return csvResponse(stmt.iterate() as Iterable<any>, cols)
     }
 
-    const cols = columns || (rows.length > 0 ? Object.keys(rows[0]) : [])
-    const csv = toCsv(rows, cols)
+    const cols = chooseColumns(db, columns)
 
-    return new Response(csv, { status: 200, headers: { 'Content-Type': 'text/csv' } })
+    return csvResponse(rows, cols)
   } catch (err: any) {
-    console.error('proteins export POST error', err)
-    return new Response(String(err), { status: 500 })
+    return serverError('proteins/export', err)
   }
 }

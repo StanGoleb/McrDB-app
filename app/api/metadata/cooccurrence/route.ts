@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { serverError } from '@/lib/server/errors'
 import { getDb } from '@/lib/server/db'
 
 function parseList(v: string | null) {
@@ -82,7 +83,6 @@ export async function GET(request: Request) {
       filtered: filterSet.size > 0,
     })
   } catch (err: any) {
-    console.error('cooccurrence route error', err)
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    return serverError('metadata/cooccurrence', err)
   }
 }
