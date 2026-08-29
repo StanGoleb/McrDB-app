@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { LoadingNote } from '@/components/ui/loading-note'
 import { useParams } from 'next/navigation'
 import GroupSynteny from './GroupSynteny'
 import BackLink from '@/app/components/BackLink'
@@ -45,6 +46,7 @@ export default function GroupPage() {
 
   return (
     <main className="w-full mx-auto max-w-[1600px] px-4 py-6 space-y-4">
+    {!data && !error && <div className="mb-3"><LoadingNote>Loading the group</LoadingNote></div>}
       <div>
         <div className="mb-1"><BackLink fallbackHref="/genomes" fallbackLabel="Back to genomes" className={BACK_CLS} /></div>
         <h1 className="text-2xl font-bold">Gene neighbourhood group #{id}</h1>

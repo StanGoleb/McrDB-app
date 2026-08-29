@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { LoadingNote } from '@/components/ui/loading-note'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import BackLink from '@/app/components/BackLink'
@@ -25,6 +26,7 @@ export default function VariantContigsPage() {
 
   return (
     <main className="w-full mx-auto max-w-4xl px-4 py-6 space-y-4">
+    {!data && !error && <div className="mb-3"><LoadingNote>Loading the contigs carrying this variant</LoadingNote></div>}
       <div>
         <h1 className="text-2xl font-bold">Contigs with this arrangement</h1>
         <p className="mt-1 text-sm text-muted-foreground">

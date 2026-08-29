@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { LoadingNote } from '@/components/ui/loading-note'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import SimilaritySynteny from './SimilaritySynteny'
@@ -28,6 +29,7 @@ export default function SimilarPage() {
 
   return (
     <main className="w-full mx-auto max-w-5xl px-4 py-6 space-y-4">
+    {!data && !error && <div className="mb-3"><LoadingNote>Looking for contigs with a similar context</LoadingNote></div>}
       <div>
         <h1 className="text-2xl font-bold">Similar gene neighbourhoods</h1>
         <p className="mt-1 text-sm text-muted-foreground">
