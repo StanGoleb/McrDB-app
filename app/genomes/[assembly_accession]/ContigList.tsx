@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { NEIGHBOURHOOD_FLANK_BP, kb } from '@/lib/constants'
 import { ExternalLink } from '@/components/ui/external-link'
 import Link from 'next/link'
 import { ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react'
@@ -401,8 +402,8 @@ function GeneMap({ hits, mge, tncomp, contigLength, neighborhood, islands }: { h
           <div
             key={`nbh-${i}`}
             className="absolute inset-y-0 border-x-2 border-dashed border-emerald-500/50 bg-emerald-400/15"
-            style={{ left: `${pct(m - 10000)}%`, width: `${pct(m + 10000) - pct(m - 10000)}%` }}
-            title="Gene neighbourhood (10 kb either side of the mcr)"
+            style={{ left: `${pct(m - NEIGHBOURHOOD_FLANK_BP)}%`, width: `${pct(m + NEIGHBOURHOOD_FLANK_BP) - pct(m - NEIGHBOURHOOD_FLANK_BP)}%` }}
+            title={`Gene neighbourhood (${kb(NEIGHBOURHOOD_FLANK_BP)} either side of the mcr)`}
           />
         ))}
         {mcrMids.map((m, i) => (
@@ -450,7 +451,7 @@ function GeneMap({ hits, mge, tncomp, contigLength, neighborhood, islands }: { h
       {neighborhood && (
         <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[11px]">
           <span className="inline-block size-3 rounded-[2px] border border-dashed border-emerald-500/60 bg-emerald-400/30" />
-          <span className="text-muted-foreground">Green band: the mcr gene neighbourhood (10 kb either side)</span>
+          <span className="text-muted-foreground">Green band: the mcr gene neighbourhood ({kb(NEIGHBOURHOOD_FLANK_BP)} either side)</span>
           <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
             {neighborhood.groupId != null && (
               <Link href={`/group/${neighborhood.groupId}`} className="font-medium text-primary underline-offset-4 hover:underline">

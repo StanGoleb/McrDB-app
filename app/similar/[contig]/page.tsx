@@ -45,7 +45,6 @@ export default function SimilarPage() {
       </div>
 
       {error && <div className="rounded border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-700 dark:text-rose-300">{error}</div>}
-      {!data && !error && <p className="text-sm text-muted-foreground">Loading…</p>}
 
       {data && data.tracks.length <= 1 && (
         <p className="text-sm text-muted-foreground">

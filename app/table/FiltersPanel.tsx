@@ -47,6 +47,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
   const [selectedFamilies, setSelectedFamilies] = useState<string[]>(initialFamilies ?? [])
   const [selectedSubfamilies, setSelectedSubfamilies] = useState<string[]>(initialSubfamilies ?? [])
   const [hosts, setHosts] = useState<string[]>([])
+  const [hostsFailed, setHostsFailed] = useState(false)
   const [selectedHosts, setSelectedHosts] = useState<string[]>(initialHosts ?? [])
   const [hostGroups, setHostGroups] = useState<string[]>([])
   const [selectedHostGroups, setSelectedHostGroups] = useState<string[]>(initialHostGroups ?? [])
@@ -131,7 +132,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
     ;(async () => {
       try {
         const r = await fetch('/api/proteins/hosts')
-        if (!r.ok) return
+        if (!r.ok) { setHostsFailed(true); return }
         const d = await r.json()
         if (!mounted) return
         if (Array.isArray(d)) setHosts(d)

@@ -11,6 +11,8 @@ export async function GET() {
     return NextResponse.json(hosts)
   } catch (err: any) {
     console.error('proteins hosts error', err)
-    return NextResponse.json([], { status: 500 })
+    // An empty array here is indistinguishable from "this database has no
+    // hosts", so a failure has to say that it is one.
+    return NextResponse.json({ error: 'Failed to load the host list.' }, { status: 500 })
   }
 }

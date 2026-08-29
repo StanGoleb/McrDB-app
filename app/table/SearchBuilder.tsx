@@ -9,6 +9,8 @@ const FIELDS: { key: string; label: string; kind: "text" | "exact" | "year" }[] 
   { key: "any", label: "All fields", kind: "text" },
   { key: "organism", label: "Organism", kind: "text" },
   { key: "strain", label: "Strain", kind: "text" },
+  { key: "genus", label: "Bacterial genus", kind: "exact" },
+  { key: "species", label: "Bacterial species", kind: "exact" },
   { key: "host", label: "Host", kind: "text" },
   { key: "host_group", label: "Host group", kind: "exact" },
   { key: "environment", label: "Environment", kind: "exact" },

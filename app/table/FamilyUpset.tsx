@@ -35,6 +35,9 @@ export default function FamilyUpset({ families = [], subfamilies = [] }: { famil
   const [level, setLevel] = React.useState<"assembly" | "contig">("assembly")
   const [data, setData] = React.useState<UpsetData | null>(null)
   const [loading, setLoading] = React.useState(false)
+  // A failed request must not be drawn as an empty result: on this panel that
+  // would read as a finding about the data rather than about the request.
+  const [failed, setFailed] = React.useState<string | null>(null)
 
   const famKey = (families ?? []).join(",")
   const subKey = (subfamilies ?? []).join(",")
@@ -47,8 +50,8 @@ export default function FamilyUpset({ families = [], subfamilies = [] }: { famil
     if (subKey) p.set("subfamily", subKey)
     fetch(`/api/metadata/cooccurrence?${p.toString()}`, { cache: "no-store" })
       .then((r) => { if (!r.ok) throw new Error(`cooccurrence ${r.status}`); return r.json() })
-      .then((d: UpsetData) => { if (mounted) setData(d?.families ? d : null) })
-      .catch(() => { if (mounted) setData(null) })
+      .then((d: UpsetData) => { if (mounted) { setFailed(null); setData(d?.families ? d : null) } })
+      .catch((e) => { if (mounted) { setData(null); setFailed(String(e?.message || e)) } })
       .finally(() => { if (mounted) setLoading(false) })
     return () => { mounted = false }
   }, [level, famKey, subKey])
@@ -162,7 +165,13 @@ export default function FamilyUpset({ families = [], subfamilies = [] }: { famil
         </div>
       )}
 
-      {!loading && (!data || sigs.length === 0) && (
+      {!loading && failed && (
+        <div className="rounded border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-700 dark:text-rose-300">
+          The co-occurrence query failed, so this panel is not showing a result. {failed}
+        </div>
+      )}
+
+      {!loading && !failed && (!data || sigs.length === 0) && (
         <div className="text-sm text-muted-foreground py-6">No multi-CDS combinations.</div>
       )}
     </div>

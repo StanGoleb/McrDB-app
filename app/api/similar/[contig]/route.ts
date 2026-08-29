@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { NEIGHBOURHOOD_FLANK_BP } from '@/lib/constants'
 import { getDb } from '@/lib/server/db'
 
 export const runtime = 'nodejs'
@@ -11,7 +12,9 @@ export const dynamic = 'force-dynamic'
 
 const STOP = new Set(['hypothetical protein', ''])
 const TOP = 12
-const WINDOW = 6000
+// The neighbourhood is the same width here as everywhere else it is
+// measured; this route used to carry its own narrower value.
+const WINDOW = NEIGHBOURHOOD_FLANK_BP
 
 type CdsRow = { start: number; end: number; strand: number; product: string; is_mcr: number }
 

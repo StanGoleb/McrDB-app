@@ -29,13 +29,17 @@ const TEXT_COLUMNS: Record<string, string> = {
 const EXACT_COLUMNS: Record<string, string> = {
   host_group: 'mcrdb_host_group',
   environment: 'mcrdb_environment',
+  // The bacterium, split out of src_organism at curation time so it can be
+  // matched exactly rather than by substring against a strain designation.
+  genus: 'mcrdb_genus',
+  species: 'mcrdb_species',
 }
 const ANY_COLUMNS = ['src_organism', 'src_strain', 'mcrdb_host_common', 'src_product_name', 'src_country', 'src_mcr_subfamily']
 
 // fields offered in the UI (smart line tags + builder dropdown)
 export const QUERY_FIELDS = [
-  'any', 'organism', 'strain', 'host', 'host_group', 'environment',
-  'country', 'family', 'subfamily', 'product', 'accession', 'year',
+  'any', 'organism', 'strain', 'genus', 'species', 'host', 'host_group',
+  'environment', 'country', 'family', 'subfamily', 'product', 'accession', 'year',
 ]
 
 // every field the compiler understands (superset of QUERY_FIELDS)

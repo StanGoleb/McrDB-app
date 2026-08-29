@@ -40,6 +40,9 @@ export default function TablePage() {
   // while a filter is being applied, which reads as the filter having done
   // nothing rather than as work in progress.
   const [pending, setPending] = useState(false)
+  // A failed listing must not render as "0 results": on a research table that
+  // reads as a finding about the data rather than about the request.
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [pageIndex, setPageIndex] = useState(0)
   const [pageSize, setPageSize] = useState(20)
   const [filters, setFilters] = useState<{ families?: string[]; subfamilies?: string[]; hosts?: string[]; hostGroups?: string[]; environments?: string[]; genera?: string[]; species?: string[]; countries?: string[]; locations?: string[]; replicons?: string[]; yearMin?: number | null; yearMax?: number | null; pidentMin?: number; qcovMin?: number; annotatedOnly?: boolean; similarityEnabled?: boolean }>({ families: [], subfamilies: [], hosts: [], hostGroups: [], environments: [], yearMin: null, yearMax: null, pidentMin: 90, qcovMin: 95, annotatedOnly: true, similarityEnabled: false })
@@ -261,6 +264,9 @@ export default function TablePage() {
     if (f.hosts?.length) c.push({ field: 'host', op: 'in', value: f.hosts.join(',') })
     if (f.hostGroups?.length) c.push({ field: 'host_group', value: f.hostGroups.join(',') })
     if (f.environments?.length) c.push({ field: 'environment', value: f.environments.join(',') })
+    if (f.countries?.length) c.push({ field: 'country', value: f.countries.join(',') })
+    if (f.genera?.length) c.push({ field: 'genus', value: f.genera.join(',') })
+    if (f.species?.length) c.push({ field: 'species', value: f.species.join(',') })
     if (f.yearMin != null && f.yearMax != null) c.push({ field: 'year', op: 'range', value: String(f.yearMin), value2: String(f.yearMax) })
     else if (f.yearMin != null) c.push({ field: 'year', op: 'gte', value: String(f.yearMin) })
     else if (f.yearMax != null) c.push({ field: 'year', op: 'lte', value: String(f.yearMax) })
@@ -305,7 +311,7 @@ export default function TablePage() {
   // Helper functions to simplify the data-loading logic and avoid a single large effect body.
   async function fetchProteinsGET(url: string, signal: AbortSignal) {
     const r = await fetch(url, { signal })
-    if (!r.ok) return { items: [], total: 0 }
+    if (!r.ok) throw new Error(`Request failed (${r.status})`)
     const d = await r.json()
     return { items: d.items || [], total: d.total || 0 }
   }
@@ -382,6 +388,7 @@ export default function TablePage() {
     const stale = () => signal.aborted || mySeq !== reqSeqRef.current
 
     setPending(true)
+    setLoadError(null)
     ;(async () => {
       try {
         // shared facet querystring (host, host_group, environment, year range)
@@ -483,6 +490,14 @@ export default function TablePage() {
         if (filters.hosts && filters.hosts.length > 0) params.set('host', filters.hosts.join(','))
         if (filters.hostGroups && filters.hostGroups.length > 0) params.set('host_group', filters.hostGroups.join(','))
         if (filters.environments && filters.environments.length > 0) params.set('environment', filters.environments.join(','))
+        // The facet filters have to be applied here too. This branch used to
+        // build its parameters from scratch and omit them, so choosing a family
+        // silently widened a country or genus selection back to everything.
+        if (filters.genera?.length) params.set('genus', filters.genera.join(','))
+        if (filters.species?.length) params.set('species', filters.species.join(','))
+        if (filters.countries?.length) params.set('country', filters.countries.join(','))
+        if (filters.locations?.length) params.set('location', filters.locations.join(','))
+        if (filters.replicons?.length) params.set('replicon', filters.replicons.join(','))
         if (filters.yearMin != null) params.set('year_min', String(filters.yearMin))
         if (filters.yearMax != null) params.set('year_max', String(filters.yearMax))
         if (filters.annotatedOnly === false) params.set('annotatedOnly', 'false')
@@ -523,6 +538,7 @@ export default function TablePage() {
         console.error(err)
         setData([])
         setTotal(0)
+        setLoadError(String(err?.message || err))
       } finally {
         // Only the newest request clears the flag; an aborted older one must not
         // signal that the current fetch has finished.
@@ -758,6 +774,12 @@ export default function TablePage() {
           </AccordionItem>
         </Accordion>
       </div>
+
+      {loadError && (
+        <div className="mb-2 rounded border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-700 dark:text-rose-300">
+          The table could not be loaded, so it is not showing a result. {loadError}
+        </div>
+      )}
 
       {pending && (
         <div
