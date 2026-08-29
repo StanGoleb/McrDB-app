@@ -36,7 +36,12 @@ Then (re)apply the indexes the build step does not create and normalise the
 mmseqs WAL (one-off after each data refresh):
 
 ```bash
-sqlite3 /srv/mcrdb/data/genomes.sqlite  "CREATE INDEX IF NOT EXISTS idx_contigs_asm ON contigs(assembly_id);"
+sqlite3 /srv/mcrdb/data/genomes.sqlite  "CREATE INDEX IF NOT EXISTS idx_contigs_asm ON contigs(assembly_id);
+  CREATE INDEX IF NOT EXISTS idx_hits_nuc_mcr ON hits(nuc_core, is_mcr);
+  CREATE INDEX IF NOT EXISTS idx_cv_group_variant ON contig_variant(group_id, variant_idx);
+  CREATE INDEX IF NOT EXISTS idx_gvg_group_variant ON group_variant_genes(group_id, variant_idx);"
+sqlite3 /srv/mcrdb/data/proteins.sqlite "CREATE INDEX IF NOT EXISTS idx_proteins_genus ON proteins(mcrdb_genus);
+  CREATE INDEX IF NOT EXISTS idx_proteins_species ON proteins(mcrdb_species);"
 sqlite3 /srv/mcrdb/data/proteins.sqlite "CREATE INDEX IF NOT EXISTS idx_mcrdb_id ON proteins(mcrdb_id);
   CREATE INDEX IF NOT EXISTS idx_src_protein_accession ON proteins(src_protein_accession);
   CREATE INDEX IF NOT EXISTS idx_src_mcr_family ON proteins(src_mcr_family);
@@ -52,6 +57,26 @@ sqlite3 /srv/mcrdb/data/proteins.sqlite "CREATE INDEX IF NOT EXISTS idx_mcrdb_id
   CREATE INDEX IF NOT EXISTS idx_src_country ON proteins(src_country);"
 sqlite3 /srv/mcrdb/data/mmseqs_index.sqlite "PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE;"
 ```
+
+The index on `hits(nuc_core, is_mcr)` is not optional. Without it SQLite joins
+the hit table through the class-flag index, and a neighbourhood variant page
+scans every mcr row once per contig in the group: measured at 82 seconds for the
+largest group, against 0.02 seconds with the index in place.
+
+## 1b. Run the curation step
+
+The databases as they leave the pipeline are not what the application serves. The
+scripts in `curation/` complete the mcr loci the annotation join missed, rebuild
+the CDS table so it covers every contig with a located mcr gene, load the island
+calls and the neighbourhood grouping, and derive the genus and species columns
+the bacterium filters query. Skipping this leaves the application working but
+quietly incomplete: fewer contigs on the genome view, stale neighbourhood groups,
+no island bands, and two filters that return nothing.
+
+Order matters. `curation/README.md` has the full sequence and says which script
+depends on which; the short version is that `complete_mcr_loci.py` runs before
+`rebuild_contig_cds.py` and `load_neighbourhood_groups.py`, because those two
+place their window on an mcr gene that has coordinates.
 
 ## 2. Build & run
 
