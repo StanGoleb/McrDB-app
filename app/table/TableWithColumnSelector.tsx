@@ -2,7 +2,7 @@ import * as React from "react"
 import { ColumnSelector } from "./ColumnSelector"
 import DataTable from "./DataTable"
 
-// Ordered by provenance: MCRDB (ours) → source (NCBI) → tool → cross-refs → sequences.
+// Ordered by provenance: MCRDB (ours), source (NCBI), tool, cross-refs, sequences.
 const BASE_COLUMN_ORDER = [
   // --- MCRDB: identity & classification ---
   // (src_mcr_* are parsed from the NCBI product_name header, but kept up front as

@@ -134,7 +134,7 @@ export default function MapWrapper({ families = null, subfamilies = null }: MapW
       totals.set(y, runningTotal)
     }
     const finalMax = Math.max(0, ...Object.values(running))
-    // Years in which anything new appears (countries or points) — playback
+    // Years in which anything new appears (countries or points), playback
     // steps through these, so long empty stretches don't stall the animation.
     const active = new Set<number>(perYear.keys())
     for (const p of tl.points) active.add(p.year)

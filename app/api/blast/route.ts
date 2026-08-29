@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 120
 
 // Every letter is a legal amino-acid code (the 20 standard plus B/Z/X/J/U/O),
-// so a character class cannot tell DNA from protein — classify by composition:
+// so a character class cannot tell DNA from protein, classify by composition:
 // a sequence that is almost entirely A/C/G/T/U/N is a nucleotide sequence.
 const NUC_FRACTION_LIMIT = 0.9
 

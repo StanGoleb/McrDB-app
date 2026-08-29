@@ -33,7 +33,7 @@ export default function VariantContigsPage() {
         </p>
         <BackLink
           fallbackHref={`/group/${encodeURIComponent(id)}`}
-          fallbackLabel="← back to the arrangement"
+          fallbackLabel="Back to the arrangement"
           className="text-sm text-primary underline-offset-4 hover:underline"
         />
       </div>

@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { ExternalLink } from '@/components/ui/external-link'
 import Link from 'next/link'
 import { ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -268,9 +269,7 @@ export default function GenomesPage() {
                   </TableCell>
                   <TableCell>
                     {row.ncbi_url ? (
-                      <a className="text-primary underline-offset-4 hover:underline" href={row.ncbi_url} target="_blank" rel="noreferrer">
-                        NCBI
-                      </a>
+                      <ExternalLink href={row.ncbi_url}>NCBI</ExternalLink>
                     ) : (
                       '-'
                     )}

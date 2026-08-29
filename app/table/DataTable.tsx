@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ExternalLink } from '@/components/ui/external-link'
 import Link from "next/link"
 import {
   flexRender,
@@ -127,9 +128,9 @@ export default function DataTable({ data, visibleColumns, total, pageIndex, page
             const val = info.getValue() as string
             if (!val) return ''
             return (
-              <a className="text-primary underline-offset-4 hover:underline font-mono text-xs" href={`https://www.ncbi.nlm.nih.gov/protein/${encodeURIComponent(String(val))}`} target="_blank" rel="noreferrer">
+              <ExternalLink className="font-mono text-xs" href={`https://www.ncbi.nlm.nih.gov/protein/${encodeURIComponent(String(val))}`}>
                 {val}
-              </a>
+              </ExternalLink>
             )
           },
           enableSorting: true,

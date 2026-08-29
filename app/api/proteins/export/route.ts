@@ -56,7 +56,7 @@ function buildHostWhere(hosts: string[]) {
   }
 }
 
-// Faceted filters (host_group / environment / year range) — mirrors the
+// Faceted filters (host_group / environment / year range), mirrors the
 // listing route so an export matches what the table shows.
 function buildFacetWhere(url: URL) {
   const where: string[] = []

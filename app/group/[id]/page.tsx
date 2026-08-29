@@ -46,7 +46,7 @@ export default function GroupPage() {
   return (
     <main className="w-full mx-auto max-w-[1600px] px-4 py-6 space-y-4">
       <div>
-        <div className="mb-1"><BackLink fallbackHref="/genomes" fallbackLabel="← back to genomes" className={BACK_CLS} /></div>
+        <div className="mb-1"><BackLink fallbackHref="/genomes" fallbackLabel="Back to genomes" className={BACK_CLS} /></div>
         <h1 className="text-2xl font-bold">Gene neighbourhood group #{id}</h1>
         {data && (
           <p className="mt-1 text-sm text-muted-foreground">
@@ -62,7 +62,7 @@ export default function GroupPage() {
                   rel="noreferrer"
                   className="font-medium text-primary underline-offset-4 hover:underline"
                 >
-                  Open the interactive clinker alignment ↗
+                  Open the interactive clinker alignment
                 </a>{' '}
                 for the sequence-level comparison of this group&apos;s representative loci.
               </>

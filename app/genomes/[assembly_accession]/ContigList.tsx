@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { ExternalLink } from '@/components/ui/external-link'
 import Link from 'next/link'
 import { ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react'
 import {
@@ -293,15 +294,15 @@ function GeneMap({ hits, mge, tncomp, contigLength, neighborhood, islands }: { h
       const kind = geneKind(h)
       const cls = geneClasses(h)
       const dist = !h.is_mcr && h.dist_to_nearest_mcr_bp != null ? `${fmtSigned(h.dist_to_nearest_mcr_bp)} bp to mcr` : ''
-      out.push({ kind, classes: cls, lane: 'gene', s, e, key: h.hit_uid, tip: [`${h.gene_label ?? 'gene'} (${cls.join(', ')})`, `${fmtBp(s)}–${fmtBp(e)} · ${fmtBp(Math.abs(e - s) + 1)} bp`, dist].filter(Boolean) })
+      out.push({ kind, classes: cls, lane: 'gene', s, e, key: h.hit_uid, tip: [`${h.gene_label ?? 'gene'} (${cls.join(', ')})`, `${fmtBp(s)}-${fmtBp(e)} · ${fmtBp(Math.abs(e - s) + 1)} bp`, dist].filter(Boolean) })
     }
     ;(mge ?? []).forEach((m, i) => {
       const sp = toSpan(m.start, m.end)
-      if (sp) out.push({ kind: 'mge', lane: 'mge', s: sp.s, e: sp.e, key: `mge-${i}`, tip: [`MGE: ${[m.mge_type, m.mge_subtype].filter(Boolean).join(' / ') || m.mge_id || '?'}`, `${fmtBp(sp.s)}–${fmtBp(sp.e)}`] })
+      if (sp) out.push({ kind: 'mge', lane: 'mge', s: sp.s, e: sp.e, key: `mge-${i}`, tip: [`MGE: ${[m.mge_type, m.mge_subtype].filter(Boolean).join(' / ') || m.mge_id || '?'}`, `${fmtBp(sp.s)}-${fmtBp(sp.e)}`] })
     })
     ;(tncomp ?? []).forEach((t, i) => {
       const sp = toSpan(t.start, t.end)
-      if (sp) out.push({ kind: 'tn', lane: 'tn', s: sp.s, e: sp.e, key: `tn-${i}`, tip: [`Transposon: ${t.name || t.transposon || '?'}${t.family ? ` (${t.family})` : ''}`, `${fmtBp(sp.s)}–${fmtBp(sp.e)}`] })
+      if (sp) out.push({ kind: 'tn', lane: 'tn', s: sp.s, e: sp.e, key: `tn-${i}`, tip: [`Transposon: ${t.name || t.transposon || '?'}${t.family ? ` (${t.family})` : ''}`, `${fmtBp(sp.s)}-${fmtBp(sp.e)}`] })
     })
     return out.sort((a, b) => a.s - b.s)
   }, [hits, mge, tncomp])
@@ -368,7 +369,7 @@ function GeneMap({ hits, mge, tncomp, contigLength, neighborhood, islands }: { h
           Gene map · {nGenes} genes{nMobile ? ` · ${nMobile} mobile` : ''}{hasFullContig ? ` · contig ${fmtBp(contigLength as number)} bp` : ''} · drag to zoom
         </span>
         <span className="flex items-center gap-2">
-          <span className="tabular-nums">{fmtBp(Math.round(min))}–{fmtBp(Math.round(max))} bp</span>
+          <span className="tabular-nums">{fmtBp(Math.round(min))}-{fmtBp(Math.round(max))} bp</span>
           {view && (
             <button type="button" onClick={() => setView(null)} className="rounded border px-1.5 py-0.5 hover:bg-muted">reset</button>
           )}
@@ -391,7 +392,7 @@ function GeneMap({ hits, mge, tncomp, contigLength, neighborhood, islands }: { h
             key={`isl-${i}`}
             className="absolute inset-y-0 bg-violet-500/15 border-x border-violet-500/40"
             style={{ left: `${pct(g.start)}%`, width: `max(2px, ${pct(g.end) - pct(g.start)}%)` }}
-            title={`Genomic island: ${fmtBp(g.start)}–${fmtBp(g.end)} (${fmtBp(g.end - g.start + 1)})`}
+            title={`Genomic island: ${fmtBp(g.start)}-${fmtBp(g.end)} (${fmtBp(g.end - g.start + 1)})`}
           />
         ))}
         {/* gene neighbourhood: shade the flank window around the mcr, the same
@@ -453,11 +454,11 @@ function GeneMap({ hits, mge, tncomp, contigLength, neighborhood, islands }: { h
           <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
             {neighborhood.groupId != null && (
               <Link href={`/group/${neighborhood.groupId}`} className="font-medium text-primary underline-offset-4 hover:underline">
-                Compare similar neighbourhoods →
+                Compare similar neighbourhoods
               </Link>
             )}
             <Link href={`/similar/${encodeURIComponent(neighborhood.key)}`} className="font-medium text-primary underline-offset-4 hover:underline">
-              Find contigs with a similar context →
+              Find contigs with a similar context
             </Link>
             {neighborhood.groupId != null && neighborhood.hasClinker && (
               <a
@@ -467,7 +468,7 @@ function GeneMap({ hits, mge, tncomp, contigLength, neighborhood, islands }: { h
                 className="font-medium text-primary underline-offset-4 hover:underline"
                 title="Sequence-level alignment of this group's representative loci (opens in a new tab)"
               >
-                clinker alignment ↗
+                clinker alignment 
               </a>
             )}
           </span>
@@ -515,8 +516,8 @@ const GENE_COLUMNS: GeneColumn[] = [
   { key: 'hit_start', label: 'Start', align: 'right', title: 'Absolute start position on the contig (bp).', sortVal: (h) => h.hit_start, render: (h) => fmt(h.hit_start) },
   { key: 'hit_end', label: 'End', align: 'right', title: 'Absolute end position on the contig (bp).', sortVal: (h) => h.hit_end, render: (h) => fmt(h.hit_end) },
   { key: 'length', label: 'Length', align: 'right', title: 'Gene length = |End − Start| + 1 (bp).', sortVal: geneLen, render: (h) => <span className="text-muted-foreground">{fmtLen(h.hit_start, h.hit_end)}</span> },
-  { key: 'dist_to_nearest_mcr_idx', label: 'Δ idx → mcr', align: 'right', title: 'Signed gene-index distance to the nearest mcr on this contig (negative = upstream).', sortVal: (h) => h.dist_to_nearest_mcr_idx, render: (h) => <span className={signedClass(h.dist_to_nearest_mcr_idx)}>{fmtSigned(h.dist_to_nearest_mcr_idx)}</span> },
-  { key: 'dist_to_nearest_mcr_bp', label: 'Δ bp → mcr', align: 'right', title: 'Signed bp distance between gene midpoints (negative = upstream).', sortVal: (h) => h.dist_to_nearest_mcr_bp, render: (h) => <span className={signedClass(h.dist_to_nearest_mcr_bp)}>{fmtSigned(h.dist_to_nearest_mcr_bp)}</span> },
+  { key: 'dist_to_nearest_mcr_idx', label: 'Δ idx to mcr', align: 'right', title: 'Signed gene-index distance to the nearest mcr on this contig (negative = upstream).', sortVal: (h) => h.dist_to_nearest_mcr_idx, render: (h) => <span className={signedClass(h.dist_to_nearest_mcr_idx)}>{fmtSigned(h.dist_to_nearest_mcr_idx)}</span> },
+  { key: 'dist_to_nearest_mcr_bp', label: 'Δ bp to mcr', align: 'right', title: 'Signed bp distance between gene midpoints (negative = upstream).', sortVal: (h) => h.dist_to_nearest_mcr_bp, render: (h) => <span className={signedClass(h.dist_to_nearest_mcr_bp)}>{fmtSigned(h.dist_to_nearest_mcr_bp)}</span> },
   { key: 'id', label: 'id %', align: 'right', title: 'AMRFinder identity % or MetGeneDB fident %.', sortVal: (h) => hitIdentity(h), render: (h) => fmtNum(hitIdentity(h), 1) },
   { key: 'qcov', label: 'qcov %', align: 'right', title: 'AMRFinder / MetGeneDB query coverage %.', sortVal: (h) => hitQcov(h), render: (h) => fmtNum(hitQcov(h), 1) },
   { key: 'evalue', label: 'e-value', align: 'right', title: 'MetGeneDB / MetHMM e-value.', sortVal: (h) => hitEvalue(h), render: (h) => fmtExp(hitEvalue(h)) },
@@ -709,14 +710,12 @@ export default function ContigList({ contigs, assemblyKey }: { contigs: ContigWi
                 </div>
                 <div className="break-all">
                   <span className="font-medium text-foreground">NCBI nucleotide:</span>{' '}
-                  <a
+                  <ExternalLink
                     className="text-primary underline-offset-4 hover:underline"
                     href={`https://www.ncbi.nlm.nih.gov/nuccore/${encodeURIComponent(c.contig_id)}`}
-                    target="_blank"
-                    rel="noreferrer"
                   >
                     {`https://www.ncbi.nlm.nih.gov/nuccore/${c.contig_id}`}
-                  </a>
+                  </ExternalLink>
                 </div>
               </div>
 
@@ -777,7 +776,7 @@ export default function ContigList({ contigs, assemblyKey }: { contigs: ContigWi
 
               {!contigHasMcr && c.hits.length > 0 && (
                 <p className="mb-2 text-xs text-muted-foreground">
-                  No <span className="font-mono">mcr</span> gene on this contig, so the “Δ → mcr” columns are empty (no reference point).
+                  No <span className="font-mono">mcr</span> gene on this contig, so the “Δ to mcr” columns are empty (no reference point).
                 </p>
               )}
 

@@ -7,8 +7,8 @@ import Footer from "@/app/components/Footer"
 
 export const metadata: Metadata = {
   title: {
-    default: "MCRDB — mobile colistin resistance database",
-    template: "%s — MCRDB",
+    default: "MCRDB: mobile colistin resistance database",
+    template: "%s | MCRDB",
   },
   description:
     "A curated database of mcr (mobile colistin resistance) genes: protein records, carrier genomes and contigs, genomic neighbourhoods, and sequence search.",

@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { ExternalLink } from '@/components/ui/external-link'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import BackLink from '@/app/components/BackLink'
@@ -199,9 +200,9 @@ export default function ProteinDetailsPage() {
                       {assemblyAcc}
                     </Link>
                     {genome?.ncbi_url ? (
-                      <a className="text-sm text-primary underline-offset-4 hover:underline break-all" href={genome.ncbi_url} target="_blank" rel="noreferrer">
+                      <ExternalLink className="text-sm break-all" href={genome.ncbi_url}>
                         NCBI assembly
-                      </a>
+                      </ExternalLink>
                     ) : null}
                   </div>
 

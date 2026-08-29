@@ -37,7 +37,7 @@ export default function BackLink({
   }
   return (
     <button type="button" onClick={() => router.back()} className={className}>
-      ← Back
+      Back
     </button>
   )
 }

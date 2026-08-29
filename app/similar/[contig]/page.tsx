@@ -37,7 +37,7 @@ export default function SimilarPage() {
         </p>
         <BackLink
           fallbackHref={qassembly ? `/genomes/${encodeURIComponent(qassembly)}` : '/genomes'}
-          fallbackLabel="← back to the genome"
+          fallbackLabel="Back to the genome"
           className="text-sm text-primary underline-offset-4 hover:underline"
         />
       </div>

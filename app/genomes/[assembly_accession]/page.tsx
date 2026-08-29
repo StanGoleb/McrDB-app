@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { ExternalLink } from '@/components/ui/external-link'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import ContigList, { type ContigWithHits } from './ContigList'
@@ -141,9 +142,9 @@ export default function GenomeDetailsPage() {
               <div>
                 <div className="text-xs uppercase tracking-wide text-muted-foreground">NCBI assembly</div>
                 {genome.ncbi_url ? (
-                  <a className="text-primary underline-offset-4 hover:underline break-all" href={genome.ncbi_url} target="_blank" rel="noreferrer">
+                  <ExternalLink className="break-all" href={genome.ncbi_url}>
                     {genome.ncbi_url}
-                  </a>
+                  </ExternalLink>
                 ) : (
                   <div className="text-sm text-muted-foreground">Not available</div>
                 )}

@@ -125,7 +125,7 @@ export async function GET(request: Request) {
         const rows = db.prepare(sql).all(...params, pageSize, offset)
         const items = rows.map(stripPidentQcov)
         if (targets.length > DIRECT_LIMIT) {
-          // the targets came from tokenParam — hand the same token back instead
+          // the targets came from tokenParam, hand the same token back instead
           // of writing a fresh copy of the target list on every page
           return NextResponse.json({ token: tokenParam, items, total })
         }

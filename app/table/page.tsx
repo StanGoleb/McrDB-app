@@ -36,6 +36,10 @@ export default function TablePage() {
   const [filtersOpen, setFiltersOpen] = useState(true)
   const [data, setData] = useState<any[]>([])
   const [total, setTotal] = useState(0)
+  // A request is in flight. Without this the table sits on its previous rows
+  // while a filter is being applied, which reads as the filter having done
+  // nothing rather than as work in progress.
+  const [pending, setPending] = useState(false)
   const [pageIndex, setPageIndex] = useState(0)
   const [pageSize, setPageSize] = useState(20)
   const [filters, setFilters] = useState<{ families?: string[]; subfamilies?: string[]; hosts?: string[]; hostGroups?: string[]; environments?: string[]; yearMin?: number | null; yearMax?: number | null; pidentMin?: number; qcovMin?: number; annotatedOnly?: boolean; similarityEnabled?: boolean }>({ families: [], subfamilies: [], hosts: [], hostGroups: [], environments: [], yearMin: null, yearMax: null, pidentMin: 90, qcovMin: 95, annotatedOnly: true, similarityEnabled: false })
@@ -377,6 +381,7 @@ export default function TablePage() {
     const mySeq = ++reqSeqRef.current
     const stale = () => signal.aborted || mySeq !== reqSeqRef.current
 
+    setPending(true)
     ;(async () => {
       try {
         // shared facet querystring (host, host_group, environment, year range)
@@ -513,6 +518,10 @@ export default function TablePage() {
         console.error(err)
         setData([])
         setTotal(0)
+      } finally {
+        // Only the newest request clears the flag; an aborted older one must not
+        // signal that the current fetch has finished.
+        if (mySeq === reqSeqRef.current) setPending(false)
       }
     })()
 
@@ -744,6 +753,17 @@ export default function TablePage() {
           </AccordionItem>
         </Accordion>
       </div>
+
+      {pending && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mb-2 flex items-center gap-2 text-xs text-muted-foreground"
+        >
+          <span className="size-3 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+          Updating the table
+        </div>
+      )}
 
       <div className="flex flex-col items-start gap-4 lg:flex-row">
         {filtersOpen && (
