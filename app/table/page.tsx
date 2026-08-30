@@ -175,7 +175,12 @@ export default function TablePage() {
   }
 
   function persistCollections(arr: CollectionEntry[]) {
-    writeCollections(arr)
+    // A collection of the whole table is around 400 kB of ids, so the browser
+    // can refuse to store it. Say so rather than showing it as saved.
+    if (!writeCollections(arr)) {
+      showToast('error', 'Could not save: the browser refused to store a collection this large')
+      return
+    }
     setCollectionsList(arr)
   }
 

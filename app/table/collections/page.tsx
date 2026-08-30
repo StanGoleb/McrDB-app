@@ -34,7 +34,10 @@ export default function CollectionsPage() {
   }, [collections])
 
   const persist = (arr: CollectionEntry[]) => {
-    writeCollections(arr)
+    if (!writeCollections(arr)) {
+      showToast('error', 'Could not save: the browser refused to store a collection this large')
+      return
+    }
     setCollections(arr)
   }
 

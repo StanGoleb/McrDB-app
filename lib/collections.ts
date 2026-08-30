@@ -27,12 +27,22 @@ export function readCollections(): CollectionEntry[] {
   }
 }
 
-export function writeCollections(arr: CollectionEntry[]): void {
-  if (typeof window === 'undefined') return
+/**
+ * Saves the collections. Returns false when the browser refused to store them.
+ *
+ * A collection of the whole table is around 400 kB of ids and the quota is
+ * usually 5 MB, so a few large collections can reach it, and a private window
+ * can refuse storage outright. Swallowing that silently tells the user their
+ * collection was saved when it was not, so the failure is reported and the
+ * caller says so.
+ */
+export function writeCollections(arr: CollectionEntry[]): boolean {
+  if (typeof window === 'undefined') return false
   try {
     window.localStorage.setItem(KEY, JSON.stringify(arr))
+    return true
   } catch {
-    // Quota is effectively unreachable for id lists; never throw on write.
+    return false
   }
 }
 
