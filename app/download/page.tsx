@@ -16,7 +16,6 @@ const DATA_DIR = process.env.MCRDB_DATA_DIR
 const BUNDLES: Bundle[] = [
   { title: "Protein records", file: "proteins", filename: "proteins.sqlite", desc: "Curated mcr proteins with metadata: the main table (proteins.sqlite)." },
   { title: "Genomes & gene hits", file: "genomes", filename: "genomes.sqlite", desc: "Assemblies, contigs and per-gene hits (genomes.sqlite)." },
-  { title: "MMseqs hits index", file: "mmseqs", filename: "mmseqs_index.sqlite", desc: "Precomputed MMseqs2 hits backing the family browser (mmseqs_index.sqlite)." },
 ]
 
 // Counted from the file rather than written down, for the same reason as the
@@ -66,11 +65,13 @@ export default function DownloadPage() {
       <header className="space-y-2">
         <h1 className="text-3xl font-semibold tracking-tight">Downloads</h1>
         <p className="text-muted-foreground leading-relaxed">
-          Whole-database bundles as SQLite files, a CSV of the protein table, and a FASTA of all mcr protein
-          sequences for local BLAST or MMseqs2 searches. For a subset,
-          filter or select rows on the{" "}
+          The two databases the site is built on, plus the protein table as CSV and the sequences as FASTA for a
+          local BLAST or MMseqs2 search. Intermediate analysis outputs are not distributed here; the pipeline
+          repository documents how to regenerate them. For a subset, filter or select rows on the{" "}
           <Link className="text-primary underline-offset-4 hover:underline" href="/table">table</Link>{" "}
-          and use its <span className="font-medium text-foreground">Download CSV</span> action.
+          and use its <span className="font-medium text-foreground">Download CSV</span> action, or save a{" "}
+          <Link className="text-primary underline-offset-4 hover:underline" href="/table/collections">collection</Link>{" "}
+          and export that.
         </p>
       </header>
 

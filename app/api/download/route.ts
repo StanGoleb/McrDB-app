@@ -13,10 +13,12 @@ const DATA_DIR = process.env.MCRDB_DATA_DIR
   ? path.resolve(process.env.MCRDB_DATA_DIR)
   : path.resolve(process.cwd(), 'public', 'data', 'api')
 
+// What the site distributes: the two databases it is built on and the protein
+// sequences. Intermediate analysis outputs, the alignment index among them, are
+// regenerated from the pipeline rather than served here.
 const ALLOWED: Record<string, string> = {
   proteins: 'proteins.sqlite',
   genomes: 'genomes.sqlite',
-  mmseqs: 'mmseqs_index.sqlite',
   fasta: 'mcrdb_proteins.fasta',
 }
 
