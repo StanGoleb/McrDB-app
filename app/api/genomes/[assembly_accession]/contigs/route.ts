@@ -152,6 +152,13 @@ export async function GET(_request: Request, context: any) {
       .get(assemblyAcc) as { cnt: number } | undefined
     const totalContigs = totalContigsRow ? Number(totalContigsRow.cnt ?? 0) : contigs.length
 
+    // No contigs at all under this accession means the assembly is not in the
+    // database, which is a missing resource. An assembly that exists but has no
+    // contig matching the filter is an empty result, and stays a 200.
+    if (totalContigs === 0) {
+      return NextResponse.json({ error: 'assembly not found' }, { status: 404 })
+    }
+
     if (contigs.length === 0) {
       return NextResponse.json({
         assembly_accession: assemblyAcc,

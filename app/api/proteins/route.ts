@@ -3,7 +3,7 @@ import { serverError } from '@/lib/server/errors'
 import { ID_LIST_CLAUSE, idListParams } from '@/lib/server/idlist'
 import { getDb, withGenomes, clampPage, clampPageSize , sortableColumns } from '@/lib/server/db'
 import { buildFacetWhere, buildThresholdWhere } from '@/lib/server/facets'
-import { cleanupExpired, saveTargetsToken, loadTargetsToken, DIRECT_LIMIT, MAX_TARGETS } from '@/lib/server/targets'
+import { DIRECT_LIMIT, MAX_TARGETS } from '@/lib/server/targets'
 
 function stripPidentQcov(row: any) {
   // drop the internal mmseqs query-vs-target metrics from list output
@@ -60,90 +60,13 @@ export async function GET(request: Request) {
     const url = new URL(request.url)
     const page = clampPage(url.searchParams.get('page'))
     const pageSize = clampPageSize(url.searchParams.get('pageSize'))
-    const targetsParam = url.searchParams.get('targets')
-    const tokenParam = url.searchParams.get('token')
-
-    if (targetsParam) {
+    // A target list can be long, so it is sent in a POST body rather than a
+    // query string.
+    if (url.searchParams.get('targets')) {
       return NextResponse.json({ error: 'Use POST /api/proteins for target-based requests' }, { status: 400 })
     }
 
     const db = withGenomes('proteins')
-
-    // token-based flow: targets were stored server-side
-    if (tokenParam) {
-      if (Math.random() < 0.01) void cleanupExpired()
-      const targets = await loadTargetsToken(tokenParam)
-      if (!targets || targets.length === 0) {
-        return NextResponse.json({ error: 'token not found or expired' }, { status: 404 })
-      }
-
-      const hostsParam = url.searchParams.get('host')
-      const hosts = hostsParam ? hostsParam.split(',').map(s => s.trim()).filter(Boolean) : []
-      const offset = (page - 1) * pageSize
-      const sortBy = url.searchParams.get('sortBy')
-      const sortDir = url.searchParams.get('sortDir') === 'desc' ? 'DESC' : 'ASC'
-      const allowedSortColumns = sortableColumns('proteins')
-
-      // Build WHERE for targets (match the stable mcrdb_id or any source accession)
-      const whereClauses: string[] = []
-      const params: any[] = []
-      whereClauses.push(ID_LIST_CLAUSE)
-      params.push(...idListParams(targets))
-      if (hosts.length > 0) {
-        const hostPh = hosts.map(() => '?').join(',')
-        whereClauses.push(`mcrdb_host_common IN (${hostPh})`)
-        params.push(...hosts)
-      }
-
-      const whereSql = `WHERE ${whereClauses.join(' AND ')}`
-
-      if (sortBy && allowedSortColumns.has(sortBy)) {
-        const totalStmt = db.prepare(`SELECT COUNT(*) as cnt FROM proteins ${whereSql}`)
-        const totalRow = totalStmt.get(...params)
-        const total = totalRow ? totalRow.cnt : 0
-
-        const sql = `SELECT * FROM proteins ${whereSql} ORDER BY ${sortBy} ${sortDir} LIMIT ? OFFSET ?`
-        const rows = db.prepare(sql).all(...params, pageSize, offset)
-        const items = rows.map(stripPidentQcov)
-        if (targets.length > DIRECT_LIMIT) {
-          // the targets came from tokenParam, hand the same token back instead
-          // of writing a fresh copy of the target list on every page
-          return NextResponse.json({ token: tokenParam, items, total })
-        }
-        return NextResponse.json({ items, total })
-      }
-
-      // preserve requested order by mapping rows to both accession and id
-      const rows = db.prepare(`SELECT * FROM proteins ${whereSql}`).all(...params)
-      const map = new Map<string, any[]>()
-      for (const r of rows) {
-        const acc = r.src_protein_accession != null ? String(r.src_protein_accession) : null
-        const pid = r.mcrdb_id != null ? String(r.mcrdb_id) : null
-        const rest = stripPidentQcov(r)
-        if (acc) {
-          const list = map.get(acc) || []
-          list.push(rest)
-          map.set(acc, list)
-        }
-        if (pid) {
-          const list = map.get(pid) || []
-          list.push(rest)
-          map.set(pid, list)
-        }
-      }
-
-      const out: any[] = []
-      for (const t of targets) {
-        const key = String(t)
-        const list = map.get(key) || []
-        for (const item of list) out.push(item)
-      }
-
-      // total must reflect the actual matched rows (after host filtering and
-      // the fact that one target can match several rows), not the count of
-      // requested target strings.
-      return NextResponse.json({ items: out.slice(offset, offset + pageSize), total: out.length })
-    }
 
     // Server-side lineage listing when family or subfamily filters are provided.
     const familyParam = url.searchParams.get('family')
@@ -274,10 +197,7 @@ export async function POST(request: Request) {
       ? body.host.map((h: any) => String(h).trim()).filter(Boolean)
       : (body.host ? String(body.host).split(',').map((s: string) => s.trim()).filter(Boolean) : [])
 
-    const token = typeof body.token === 'string' ? body.token : null
-
-    // If no targets and no token, return empty result quickly
-    if (!token && (!targets || targets.length === 0)) {
+    if (!targets || targets.length === 0) {
       return NextResponse.json({ items: [], total: 0 })
     }
 
@@ -286,39 +206,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: `too many targets (max ${MAX_TARGETS})` }, { status: 413 })
     }
 
-    // Optional host filter applied consistently to every target/token path.
+    // Optional host filter, applied the same way on every target path.
     const hostClause = hosts.length > 0 ? ` AND mcrdb_host_common IN (${hosts.map(() => '?').join(',')})` : ''
 
     const rowsOrdered: any[] = []
 
-    if (token) {
-      const tlist = await loadTargetsToken(token)
-      if (tlist && tlist.length > 0) {
-        const stmt = db.prepare(`SELECT * FROM proteins WHERE ${ID_LIST_CLAUSE}${hostClause}`)
-        const fetched = stmt.all(...idListParams(tlist), ...hosts)
-        const map = new Map<string, any[]>()
-        for (const r of fetched) {
-          const acc = r.src_protein_accession != null ? String(r.src_protein_accession) : null
-          const pid = r.mcrdb_id != null ? String(r.mcrdb_id) : null
-          const rest = stripPidentQcov(r)
-          if (acc) {
-            const list = map.get(acc) || []
-            list.push(rest)
-            map.set(acc, list)
-          }
-          if (pid) {
-            const list = map.get(pid) || []
-            list.push(rest)
-            map.set(pid, list)
-          }
-        }
-        for (const t of tlist) {
-          const key = String(t)
-          const list = map.get(key) || []
-          for (const item of list) rowsOrdered.push(item)
-        }
-      }
-    } else if (targets && targets.length > 0) {
+    if (targets.length > 0) {
       const stmt = db.prepare(`SELECT * FROM proteins WHERE ${ID_LIST_CLAUSE}${hostClause}`)
       const fetched = stmt.all(...idListParams(targets), ...hosts)
       const map = new Map<string, any[]>()
@@ -368,24 +261,19 @@ export async function POST(request: Request) {
       const pageOffset = (page - 1) * pageSize
       const rowsPage = db.prepare(sql).all(...params, pageSize, pageOffset)
       const items = rowsPage.map(stripPidentQcov)
-      if (targets.length > DIRECT_LIMIT) {
-        const tokenSaved = await saveTargetsToken(targets)
-        return NextResponse.json({ token: tokenSaved, items, total })
-      }
       return NextResponse.json({ items, total })
     }
 
-    // total reflects the actual matched rows (host filter + multi-matches),
-    // and works for the token path where `targets` is empty.
+    // total reflects the rows actually matched: the host filter and the fact
+    // that one target can match several rows both move it away from the number
+    // of target strings asked for.
     const total = rowsOrdered.length
-    const offset = (page - 1) * pageSize
-    // Large target sets are paginated server-side and a token is handed back so
-    // the client can fetch further pages; small sets are returned in full and
-    // paginated client-side (direct mode).
-    if (targets && targets.length > DIRECT_LIMIT) {
-      const paged = rowsOrdered.slice(offset, offset + pageSize)
-      const tokenSaved = await saveTargetsToken(targets)
-      return NextResponse.json({ token: tokenSaved, items: paged, total })
+
+    // A large target set is paged here; a small one goes back whole and the
+    // client pages through it without another round trip.
+    if (targets.length > DIRECT_LIMIT) {
+      const offset = (page - 1) * pageSize
+      return NextResponse.json({ items: rowsOrdered.slice(offset, offset + pageSize), total })
     }
 
     return NextResponse.json({ items: rowsOrdered, total })

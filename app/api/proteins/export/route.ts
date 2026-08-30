@@ -3,7 +3,6 @@ import { csvResponse } from '@/lib/server/csv'
 import { serverError } from '@/lib/server/errors'
 import { ID_LIST_CLAUSE, idListParams } from '@/lib/server/idlist'
 import { buildFacetWhere, buildThresholdWhere } from '@/lib/server/facets'
-import { cleanupExpired, loadTargetsToken } from '@/lib/server/targets'
 
 
 function buildValueClause(column: string, values: string[]) {
@@ -73,7 +72,6 @@ export async function GET(request: Request) {
   try {
     const url = new URL(request.url)
     const targetsParam = url.searchParams.get('targets')
-    const tokenParam = url.searchParams.get('token')
     const columnsParam = url.searchParams.get('columns')
 
     const db = withGenomes('proteins')
@@ -85,39 +83,7 @@ export async function GET(request: Request) {
 
     let rows: any[] = []
 
-    // token-based targets handled via shared server helper
-
-    if (tokenParam) {
-      // probabilistic cleanup to avoid scanning on every request
-      if (Math.random() < 0.01) void cleanupExpired()
-      const tlist = await loadTargetsToken(tokenParam)
-      if (tlist && tlist.length > 0) {
-        const stmt = db.prepare(`SELECT * FROM proteins WHERE ${ID_LIST_CLAUSE}`)
-        const fetched = stmt.all(...idListParams(tlist))
-
-        const map = new Map<string, any[]>()
-        for (const r of fetched) {
-          const acc = r.src_protein_accession != null ? String(r.src_protein_accession) : null
-          const pid = r.mcrdb_id != null ? String(r.mcrdb_id) : null
-          const { mcrdb_pident, mcrdb_qcov, ...rest } = r
-          if (acc) {
-            const list = map.get(acc) || []
-            list.push(rest)
-            map.set(acc, list)
-          }
-          if (pid) {
-            const list = map.get(pid) || []
-            list.push(rest)
-            map.set(pid, list)
-          }
-        }
-        for (const t of tlist) {
-          const key = String(t)
-          const list = map.get(key) || []
-          for (const item of list) rows.push(item)
-        }
-      }
-    } else if (targetsParam) {
+    if (targetsParam) {
       const targets = targetsParam.split(',').map(s => s.trim()).filter(Boolean)
       if (targets.length > 0) {
         const stmt = db.prepare(`SELECT * FROM proteins WHERE ${ID_LIST_CLAUSE}`)
@@ -231,11 +197,9 @@ export async function POST(request: Request) {
 
     let targets: string[] = []
     if (Array.isArray(body.targets)) targets = body.targets.map((t: any) => String(t).trim()).filter(Boolean)
-    const token = typeof body.token === 'string' ? body.token : null
 
-    // Resolve a target list (either inline or via a stored token) and fetch the
-    // matching rows, matching on protein_accession OR protein_id, preserving the
-    // requested order - mirrors the listing route.
+    // Fetch the requested rows, matching on either identifier column and
+    // preserving the order asked for, the same way the listing route does.
     const resolveOrdered = (idList: string[]) => {
       const stmt = db.prepare(`SELECT * FROM proteins WHERE ${ID_LIST_CLAUSE}`)
       const fetched = stmt.all(...idListParams(idList))
@@ -256,10 +220,7 @@ export async function POST(request: Request) {
     }
 
     let rows: any[] = []
-    if (token) {
-      const tlist = await loadTargetsToken(token)
-      if (tlist && tlist.length > 0) rows = resolveOrdered(tlist)
-    } else if (targets && targets.length > 0) {
+    if (targets.length > 0) {
       rows = resolveOrdered(targets)
     } else {
       const stmt = db.prepare('SELECT * FROM proteins')

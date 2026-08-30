@@ -1,4 +1,12 @@
 import Database from 'better-sqlite3'
+
+// better-sqlite3 is published with `export =`, so the instance type is reached
+// through the constructor rather than as a named export.
+//
+// The types come from @types/better-sqlite3, whose newest release (9.6) trails
+// the library (12.5). The surface used here, prepare / get / all / iterate /
+// exec / pragma, has not changed across that gap.
+export type Db = InstanceType<typeof Database>
 import path from 'path'
 import fs from 'fs'
 
@@ -24,7 +32,7 @@ const DATA_DIR = process.env.MCRDB_DATA_DIR
 
 const cache = new Map<DbName, any>()
 
-export function getDb(name: DbName): any {
+export function getDb(name: DbName): Db {
   const existing = cache.get(name)
   if (existing && existing.open) return existing
 
@@ -76,7 +84,7 @@ function instrument(db: any, name: DbName) {
 // through JavaScript. Attached once per connection, on first use.
 const attached = new Set<DbName>()
 
-export function withGenomes(name: DbName = 'proteins'): any {
+export function withGenomes(name: DbName = 'proteins'): Db {
   const db = getDb(name)
   if (!attached.has(name)) {
     const genomesPath = path.join(DATA_DIR, 'genomes.sqlite')

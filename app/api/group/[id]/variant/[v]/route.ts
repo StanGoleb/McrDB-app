@@ -12,11 +12,16 @@ export async function GET(_request: Request, context: any) {
     const params = await context?.params
     const id = Number(params?.id)
     const v = Number(params?.v)
-    if (!Number.isInteger(id) || !Number.isInteger(v)) {
+    if (!Number.isInteger(id) || !Number.isInteger(v) || id < 0 || v < 0) {
       return NextResponse.json({ error: 'invalid group/variant' }, { status: 400 })
     }
     const db = getDb('genomes')
     const total = (db.prepare('SELECT COUNT(*) AS n FROM contig_variant WHERE group_id = ? AND variant_idx = ?').get(id, v) as { n: number }).n
+    // A group or variant that does not exist is a missing resource, the same as
+    // it is on /api/group/[id], not an empty one.
+    if (total === 0) {
+      return NextResponse.json({ error: 'group variant not found' }, { status: 404 })
+    }
     const items = db
       .prepare(
         `SELECT cv.contig, cv.assembly, h.mcr_family, h.mcr_subfamily, h.closest_subfamily
