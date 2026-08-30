@@ -88,6 +88,12 @@ depends on which; the short version is that `complete_mcr_loci.py` runs before
 `rebuild_contig_cds.py` and `load_neighbourhood_groups.py`, because those two
 place their window on an mcr gene that has coordinates.
 
+`mark_refseq_twins.py` belongs here too, and the genome listing depends on it:
+without it every assembly that NCBI keeps under both a GenBank and a RefSeq
+accession appears twice, and the contig counts are inflated by the same double
+bookkeeping the protein deduplication removes at stage 04. `clamp_coverage.py`
+caps the handful of reported coverages that come back just above 100 percent.
+
 `dedupe_tncomp_elements.py` also belongs here. The TnComp results arrive with
 every call repeated three times, so without it the genome view reports three
 times as many transposons per contig as were found.

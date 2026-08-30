@@ -93,3 +93,38 @@ pairs before and after.
 
 Run `VACUUM` afterwards to hand the freed pages (around 550 MB) back to the
 filesystem.
+
+## mark_refseq_twins.py
+
+```
+python3 curation/mark_refseq_twins.py /srv/mcrdb/data/genomes.sqlite
+```
+
+Runs against `genomes.sqlite` alone and is safe to re-run. NCBI keeps one
+physical assembly under both a GenBank `GCA_` and a RefSeq `GCF_` accession, and
+the contigs inside them carry separate accessions too: `CP000447.1` and
+`NC_008345.1` are the same 4,845,257 bp sequence. The pipeline loads both, so
+without this the genome database counts 24,329 assemblies where there are 19,223
+and 34,926 mcr contigs where 29,728 distinct sequences carry one.
+
+Nothing is deleted. Contigs gain `redundant_of` naming the row kept in their
+place; assemblies gain `is_primary` and `paired_accession`. The RefSeq row is
+kept, which is the preference the protein deduplication uses at pipeline stage
+04. A pair is two rows under the same assembly core with the same length, one
+`GCA_` and one `GCF_`; of the 5,204 such pairs among mcr contigs, 5,202 also
+agree on the mcr gene count and the geNomad class.
+
+The genome listing reads `is_primary`, so this must run before the application
+serves the database or the listing shows every paired genome twice.
+
+## clamp_coverage.py
+
+```
+python3 curation/clamp_coverage.py /srv/mcrdb/data/proteins.sqlite
+```
+
+Caps reported alignment coverage at 100 percent. MMseqs2 divides alignment
+length by query length and the alignment length counts gap columns, so a query
+that aligns end to end with an insertion comes back just above 100: eight
+records sat between 100 and 100.75. The alignments are untouched, only the
+reported coverage.

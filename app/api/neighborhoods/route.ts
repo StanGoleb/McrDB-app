@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic'
 // This deliberately does NOT read `neighborhood_types`. That table holds the
 // earlier pass that grouped loci by the free TEXT of their flanking gene
 // products (stage 19), which the analysis superseded because annotation
-// wording splits identical loci apart: it holds 23,752 types against the 6,109
+// wording splits identical loci apart: it holds 23,752 types against the 5,887
 // arrangements the sequence clustering resolves from the same loci.
 //
 // Query parameters:

@@ -2,14 +2,22 @@ import { NextResponse } from 'next/server'
 import { serverError } from '@/lib/server/errors'
 import { NEIGHBOURHOOD_FLANK_BP } from '@/lib/constants'
 import { getDb } from '@/lib/server/db'
+import { clusterLevel } from '@/lib/server/clusterLevel'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 // Find mcr contigs whose gene neighbourhood is SIMILAR (not necessarily
-// identical) to a given contig: they share flank gene products. Returns the
-// query and the top matches with a to-scale gene layout for a side-by-side,
-// clinker-style comparison drawn from our own data.
+// identical) to a given contig. Returns the query and the top matches with a
+// to-scale gene layout for a side-by-side, clinker-style comparison drawn from
+// our own data.
+//
+// Similarity is measured on the sequence clusters of the flanking genes, the
+// same way the neighbourhood grouping measures it. This route used to compare
+// the GenBank product strings instead, which the grouping explicitly rejects:
+// product text is free text, so "IS26 family transposase" and "transposase
+// IS26" are the same gene counted as two, and the same locus can look unlike
+// itself. The two views now answer the question the same way.
 
 const STOP = new Set(['hypothetical protein', ''])
 const TOP = 12
@@ -26,16 +34,24 @@ export async function GET(_request: Request, context: any) {
     if (!contig) return NextResponse.json({ error: 'contig required' }, { status: 400 })
     const db = getDb('genomes')
 
-    const qprod = (db.prepare('SELECT product FROM neighborhood_products WHERE contig = ?').all(contig) as Array<{ product: string }>).map((r) => r.product)
+    const level = clusterLevel(new URL(_request.url).searchParams.get('level'))
+
+    const qprod = (db.prepare('SELECT cluster FROM contig_clusters WHERE nuc_core = ? AND level = ?')
+      .all(contig, level) as Array<{ cluster: string }>).map((r) => r.cluster)
     if (qprod.length === 0) {
-      return NextResponse.json({ contig, tracks: [], productIndex: {}, note: 'no annotated gene neighbourhood indexed for this contig' })
+      return NextResponse.json({ contig, level, tracks: [], productIndex: {}, note: 'no annotated gene neighbourhood indexed for this contig' })
     }
     const qset = new Set(qprod)
 
     const ph = qprod.map(() => '?').join(',')
     const cand = db
-      .prepare(`SELECT contig, assembly, COUNT(*) AS shared FROM neighborhood_products WHERE product IN (${ph}) AND contig != ? GROUP BY contig ORDER BY shared DESC LIMIT 400`)
-      .all(...qprod, contig) as Array<{ contig: string; assembly: string; shared: number }>
+      .prepare(`SELECT cc.nuc_core AS contig, COALESCE(cd.assembly, '') AS assembly, COUNT(*) AS shared
+                FROM contig_clusters cc
+                LEFT JOIN (SELECT nuc_core, MIN(assembly) AS assembly FROM contig_cds GROUP BY nuc_core) cd
+                  ON cd.nuc_core = cc.nuc_core
+                WHERE cc.level = ? AND cc.cluster IN (${ph}) AND cc.nuc_core != ?
+                GROUP BY cc.nuc_core ORDER BY shared DESC LIMIT 400`)
+      .all(level, ...qprod, contig) as Array<{ contig: string; assembly: string; shared: number }>
 
     // Fetch each candidate's full product set, so we can (a) compute Jaccard and
     // (b) collapse identical neighbourhoods to one representative row. Showing 12
@@ -44,9 +60,9 @@ export async function GET(_request: Request, context: any) {
     if (cand.length) {
       const cc = cand.map((c) => c.contig)
       const ph2 = cc.map(() => '?').join(',')
-      for (const r of db.prepare(`SELECT contig, product FROM neighborhood_products WHERE contig IN (${ph2})`).all(...cc) as Array<{ contig: string; product: string }>) {
+      for (const r of db.prepare(`SELECT nuc_core AS contig, cluster FROM contig_clusters WHERE level = ? AND nuc_core IN (${ph2})`).all(level, ...cc) as Array<{ contig: string; cluster: string }>) {
         const arr = candProducts.get(r.contig)
-        if (arr) arr.push(r.product); else candProducts.set(r.contig, [r.product])
+        if (arr) arr.push(r.cluster); else candProducts.set(r.contig, [r.cluster])
       }
     }
     const seenSig = new Set<string>()
@@ -92,7 +108,7 @@ export async function GET(_request: Request, context: any) {
     const productIndex: Record<string, number> = {}
     Array.from(freq.entries()).sort((a, b) => b[1] - a[1]).forEach(([p], i) => { productIndex[p] = i })
 
-    return NextResponse.json({ contig, count: ranked.length, tracks, productIndex })
+    return NextResponse.json({ contig, level, count: ranked.length, tracks, productIndex })
   } catch (err: any) {
     return serverError('similar/[contig]', err)
   }

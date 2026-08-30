@@ -239,8 +239,8 @@ export default function DocsPage() {
               treated as one gene family. The grouping itself uses 50% identity; the drawings let you re-colour at 60,
               70, 80 or 90%, because how similar two genes must be to count as the same gene depends on what you are
               comparing. The grouping barely moves with that choice: across 30% to 90% identity the number of distinct
-              arrangements stays between 5,889 and 5,968, while the number of gene families it is built from rises from
-              11,910 to 17,821.
+              arrangements stays between 5,883 and 5,957, while the number of gene families it is built from rises from
+              6,138 to 8,109.
             </p>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
               Each locus then becomes the set of families around it, with the mcr gene itself excluded because it is
