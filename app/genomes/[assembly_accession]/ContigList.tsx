@@ -49,6 +49,13 @@ export type ContigHit = {
   dist_to_nearest_mcr_bp: number | null
   mcr_family: string | null
   mcr_subfamily: string | null
+  // eggNOG: what family the gene belongs to and what that family does. The
+  // GenBank product says what the depositor called it, which for a neighbour is
+  // often "hypothetical protein".
+  cog?: string | null
+  cog_description?: string | null
+  eggnog_name?: string | null
+  eggnog_description?: string | null
   closest_family: string | null
   closest_subfamily: string | null
   amr_gene: string | null
@@ -295,7 +302,19 @@ function GeneMap({ hits, mge, tncomp, contigLength, neighborhood, islands }: { h
       const kind = geneKind(h)
       const cls = geneClasses(h)
       const dist = !h.is_mcr && h.dist_to_nearest_mcr_bp != null ? `${fmtSigned(h.dist_to_nearest_mcr_bp)} bp to mcr` : ''
-      out.push({ kind, classes: cls, lane: 'gene', s, e, key: h.hit_uid, tip: [`${h.gene_label ?? 'gene'} (${cls.join(', ')})`, `${fmtBp(s)}-${fmtBp(e)} · ${fmtBp(Math.abs(e - s) + 1)} bp`, dist].filter(Boolean) })
+      // The functional annotation goes on its own lines, and only when it adds
+      // something the product string did not already say.
+      const named = h.eggnog_name && h.eggnog_name !== h.gene_label ? `eggNOG: ${h.eggnog_name}` : ''
+      const category = h.cog_description ? `${h.cog_description}${h.cog ? ` (COG ${h.cog})` : ''}` : ''
+      const func = h.eggnog_description && h.eggnog_description !== h.gene_label ? h.eggnog_description : ''
+      out.push({
+        kind, classes: cls, lane: 'gene', s, e, key: h.hit_uid,
+        tip: [
+          `${h.gene_label ?? 'gene'} (${cls.join(', ')})`,
+          `${fmtBp(s)}-${fmtBp(e)} · ${fmtBp(Math.abs(e - s) + 1)} bp`,
+          dist, named, category, func,
+        ].filter(Boolean),
+      })
     }
     ;(mge ?? []).forEach((m, i) => {
       const sp = toSpan(m.start, m.end)

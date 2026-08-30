@@ -9,6 +9,7 @@ type GenomeRow = {
   n_contigs_mcr: number | null
   n_contigs_coex: number | null
   annotated_environment: string | null
+  paired_accession?: string | null
 }
 
 // Columns clients may sort by. Keys are the values the frontend sends; each maps
@@ -31,6 +32,8 @@ function shapeGenomeRow(row: any): GenomeRow {
     n_contigs_mcr: row.n_contigs_mcr ?? null,
     n_contigs_coex: row.n_contigs_coex ?? null,
     annotated_environment: row.annotated_environment ?? null,
+    // The other NCBI accession for the same physical assembly, when there is one.
+    paired_accession: row.paired_accession ?? null,
   }
 }
 
@@ -57,8 +60,11 @@ export async function GET(request: Request) {
     const where: string[] = []
     const params: unknown[] = []
     if (q) {
-      where.push(`assembly_id LIKE ? ESCAPE '\\'`)
-      params.push(`%${escapeLike(q)}%`)
+      // Search both accessions of a pair. The listing shows the RefSeq row, so
+      // pasting the GenBank accession of the same assembly would otherwise find
+      // nothing.
+      where.push(`(assembly_id LIKE ? ESCAPE '\\' OR paired_accession LIKE ? ESCAPE '\\')`)
+      params.push(`%${escapeLike(q)}%`, `%${escapeLike(q)}%`)
     }
     if (environment) {
       where.push('annotated_environment = ?')
@@ -68,13 +74,24 @@ export async function GET(request: Request) {
 
     const db = getDb('genomes')
 
-    const totalRow = db.prepare(`SELECT COUNT(*) AS cnt FROM assemblies ${whereSql}`).get(...params)
+    // One row per physical assembly.
+    //
+    // NCBI keeps the same assembly under a GenBank GCA_ and a RefSeq GCF_
+    // accession and the table holds both, so a plain listing shows every such
+    // genome twice: 24,329 rows over 19,223 assemblies. is_primary marks the row
+    // to show, set by app/curation/mark_refseq_twins.py, which keeps the RefSeq
+    // accession, the same preference the protein deduplication uses.
+    // paired_accession carries the other one so neither NCBI record is lost.
+    const primaryOnly = whereSql ? `${whereSql} AND is_primary = 1` : 'WHERE is_primary = 1'
+
+    const totalRow = db.prepare(`SELECT COUNT(*) AS cnt FROM assemblies ${primaryOnly}`).get(...params)
     const total = totalRow ? Number(totalRow.cnt ?? 0) : 0
     const rows = db
       .prepare(
-        `SELECT assembly_id, ncbi_url, n_contigs_total, n_contigs_mcr, n_contigs_coex, annotated_environment
+        `SELECT assembly_id, ncbi_url, n_contigs_total, n_contigs_mcr, n_contigs_coex,
+                annotated_environment, paired_accession
          FROM assemblies
-         ${whereSql}
+         ${primaryOnly}
          ORDER BY ${orderBy}
          LIMIT ? OFFSET ?`,
       )

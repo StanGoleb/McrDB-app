@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { serverError } from '@/lib/server/errors'
 import fs from 'node:fs'
 import path from 'node:path'
-import { getDb } from '@/lib/server/db'
+import { getDb, withEggnog } from '@/lib/server/db'
 
 // Group ids that have a precomputed clinker comparison figure (read once).
 const CLINKER_DIR = path.join(process.env.MCRDB_DATA_DIR || '/data', 'clinker_groups')
@@ -234,9 +234,25 @@ export async function GET(_request: Request, context: any) {
 
     // Backbone CDS around the mcr (all genes, not just resistance hits), so the
     // gene map shows the real neighbourhood. Grouped per contig by nuc_core.
-    const cdsRows = db
-      .prepare('SELECT nuc_core, start, end, strand, product, protein_id, is_mcr FROM contig_cds WHERE assembly = ?')
-      .all(assemblyAcc) as Array<{ nuc_core: string; start: number; end: number; strand: number; product: string; protein_id: string; is_mcr: number }>
+    // The GenBank product string says what the depositor called the gene; the
+    // eggNOG columns say what family it belongs to and what that family does,
+    // which is what makes an unnamed neighbour readable. Joined on the protein
+    // accession together with the contig, because one accession is shared by
+    // every contig carrying an identical protein.
+    const withFunction = withEggnog('genomes')
+    const cdsSql = withFunction
+      ? `SELECT c.nuc_core, c.start, c.end, c.strand, c.product, c.protein_id, c.is_mcr,
+                e.eggnog_cog_category AS cog, e.eggnog_cog_description AS cog_description,
+                e.eggnog_preferred_name AS gene_name, e.eggnog_description AS function_description
+         FROM contig_cds c
+         LEFT JOIN egg.eggnog e
+           ON e.protein_accession = c.protein_id AND e.nuc_core = c.nuc_core
+         WHERE c.assembly = ?`
+      : 'SELECT nuc_core, start, end, strand, product, protein_id, is_mcr FROM contig_cds WHERE assembly = ?'
+    const cdsRows = db.prepare(cdsSql).all(assemblyAcc) as Array<{
+      nuc_core: string; start: number; end: number; strand: number; product: string; protein_id: string; is_mcr: number
+      cog?: string | null; cog_description?: string | null; gene_name?: string | null; function_description?: string | null
+    }>
     const cdsByNuc = new Map<string, typeof cdsRows>()
     for (const r of cdsRows) {
       const list = cdsByNuc.get(r.nuc_core)
@@ -292,6 +308,10 @@ export async function GET(_request: Request, context: any) {
           metgene_gene: null, metgene_fident: null, metgene_qcov: null, metgene_evalue: null, metgene_bitscore: null,
           methmm_gene: null, methmm_evalue: null, methmm_bitscore: null,
           genomad_classification: null,
+          cog: g.cog ?? null,
+          cog_description: g.cog_description ?? null,
+          eggnog_name: g.gene_name || null,
+          eggnog_description: g.function_description || null,
         })) as any[]
       return {
         ...rest,

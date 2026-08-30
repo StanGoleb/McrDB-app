@@ -122,6 +122,30 @@ export function escapeLike(value: string): string {
   return value.replace(/([\\%_])/g, '\\$1')
 }
 
+// --- functional annotation --------------------------------------------------
+
+// eggNOG lives in its own file, under data/eggnog/, because it is 2.3 GB of
+// annotation for genes that are mostly not mcr: keeping it out of genomes.sqlite
+// keeps the file the application always needs small. It is attached on demand
+// and is optional, so a deployment without it still works and simply shows no
+// functional annotation.
+const EGGNOG_PATH = path.join(DATA_DIR, 'eggnog', 'eggnog_mcr.sqlite')
+const eggnogAttached = new Set<DbName>()
+
+export function hasEggnog(): boolean {
+  return fs.existsSync(EGGNOG_PATH)
+}
+
+/** Attaches eggNOG as `egg` on this connection. Returns false when absent. */
+export function withEggnog(name: DbName = 'genomes'): boolean {
+  if (!hasEggnog()) return false
+  if (eggnogAttached.has(name)) return true
+  const db = getDb(name)
+  db.exec(`ATTACH DATABASE '${EGGNOG_PATH.replace(/'/g, "''")}' AS egg`)
+  eggnogAttached.add(name)
+  return true
+}
+
 // --- sortable columns -------------------------------------------------------
 
 // The table offers every returned column as sortable, so the set of columns the
