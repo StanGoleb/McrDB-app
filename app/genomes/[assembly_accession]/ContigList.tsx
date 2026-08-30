@@ -474,12 +474,9 @@ function GeneMap({ hits, mge, tncomp, contigLength, neighborhood, islands }: { h
           <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
             {neighborhood.groupId != null && (
               <Link href={`/group/${neighborhood.groupId}`} className="font-medium text-primary underline-offset-4 hover:underline">
-                Compare similar neighbourhoods
+                See the contigs sharing this neighbourhood
               </Link>
             )}
-            <Link href={`/similar/${encodeURIComponent(neighborhood.key)}`} className="font-medium text-primary underline-offset-4 hover:underline">
-              Find contigs with a similar context
-            </Link>
             {neighborhood.groupId != null && neighborhood.hasClinker && (
               <a
                 href={`/api/clinker/${neighborhood.groupId}`}
