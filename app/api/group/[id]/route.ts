@@ -3,6 +3,7 @@ import { serverError } from '@/lib/server/errors'
 import fs from 'node:fs'
 import path from 'node:path'
 import { getDb } from '@/lib/server/db'
+import { clusterLevel, clusterColumn } from '@/lib/server/clusterLevel'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -24,8 +25,14 @@ export async function GET(_request: Request, context: any) {
     const id = Number(params?.id)
     if (!Number.isInteger(id) || id < 0) return NextResponse.json({ error: 'invalid group id' }, { status: 400 })
     const db = getDb('genomes')
+    // Which orthologue clustering to colour by; the column name comes from a
+    // fixed list, never from the request text.
+    const level = clusterLevel(new URL(_request.url).searchParams.get('level'))
     const rows = db
-      .prepare('SELECT contig, assembly, variant_size, variant_idx, rel_start, rel_end, strand, cluster, product, is_mcr FROM group_variant_genes WHERE group_id = ? ORDER BY variant_size DESC, contig, rel_start')
+      .prepare(`SELECT contig, assembly, variant_size, variant_idx, rel_start, rel_end, strand,
+                       ${clusterColumn(level)} AS cluster, product, is_mcr
+                FROM group_variant_genes WHERE group_id = ?
+                ORDER BY variant_size DESC, contig, rel_start`)
       .all(id) as Row[]
     if (rows.length === 0) return NextResponse.json({ error: 'group not found' }, { status: 404 })
 
@@ -62,7 +69,7 @@ export async function GET(_request: Request, context: any) {
     // Whether a rendered clinker comparison figure exists for this group (same
     // location the /api/clinker/[group] route serves from).
     const hasClinker = fs.existsSync(path.join(process.env.MCRDB_DATA_DIR || '/data', 'clinker_groups', `g${id}.html`))
-    return NextResponse.json({ groupId: id, variants, columns, totalContigs, hasClinker })
+    return NextResponse.json({ groupId: id, level, variants, columns, totalContigs, hasClinker })
   } catch (err: any) {
     return serverError('group/[id]', err)
   }

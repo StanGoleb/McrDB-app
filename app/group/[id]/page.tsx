@@ -6,6 +6,7 @@ import { LoadingNote } from '@/components/ui/loading-note'
 import { useParams } from 'next/navigation'
 import GroupSynteny from './GroupSynteny'
 import BackLink from '@/app/components/BackLink'
+import { ClusterLevelPicker, DEFAULT_CLUSTER_LEVEL, type ClusterLevel } from '@/components/ui/cluster-level'
 
 const BACK_CLS = 'text-sm text-primary underline-offset-4 hover:underline'
 
@@ -19,15 +20,16 @@ export default function GroupPage() {
   const id = String(params?.id ?? '')
   const [data, setData] = React.useState<{ variants: Variant[]; columns: Column[]; totalContigs: number; hasClinker?: boolean } | null>(null)
   const [error, setError] = React.useState<string | null>(null)
+  const [level, setLevel] = React.useState<ClusterLevel>(DEFAULT_CLUSTER_LEVEL)
 
   React.useEffect(() => {
     let alive = true
-    fetch(`/api/group/${encodeURIComponent(id)}`, { cache: 'no-store' })
+    fetch(`/api/group/${encodeURIComponent(id)}?level=${level}`, { cache: 'no-store' })
       .then((r) => r.json())
       .then((d) => { if (alive) { if (d?.error) setError(String(d.error)); else setData(d) } })
       .catch(() => { if (alive) setError('Failed to load.') })
     return () => { alive = false }
-  }, [id])
+  }, [id, level])
 
   // Colour per gene family, ordered by position relative to the mcr.
   const colorIdx = React.useMemo(() => {
@@ -74,6 +76,7 @@ export default function GroupPage() {
 
       {data && (
         <section className="space-y-2">
+          <ClusterLevelPicker value={level} onChange={setLevel} />
           <GroupSynteny variants={data.variants} colorOf={colorOf} groupId={id} />
           <p className="text-xs text-muted-foreground">
             Each row is one arrangement variant, drawn to scale and aligned on the mcr (red). Arrow direction is the gene

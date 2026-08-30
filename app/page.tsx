@@ -3,6 +3,12 @@ import MapWrapper from "@/app/components/MapWrapper"
 import McrTilesWrapper from "@/app/components/McrTilesWrapper"
 import HomologyMatrix from "@/app/components/HomologyMatrix"
 import ErrorBoundary from "@/app/components/ErrorBoundary"
+import ResourceSummary from "@/app/components/ResourceSummary"
+
+// The summary counts are read from the databases, which exist at run time and
+// not during the image build, so this page is rendered per request. The counts
+// themselves are computed once per process.
+export const dynamic = 'force-dynamic'
 
 export default function Home() {
   return (
@@ -13,6 +19,9 @@ export default function Home() {
       </ErrorBoundary>
       <ErrorBoundary label="family tiles">
         <McrTilesWrapper />
+      </ErrorBoundary>
+      <ErrorBoundary label="resource summary">
+        <ResourceSummary />
       </ErrorBoundary>
 
       <section className="mx-auto mt-10 w-full max-w-3xl px-4 pb-12">
