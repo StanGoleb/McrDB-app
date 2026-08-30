@@ -12,10 +12,22 @@
  * matches. Callers must therefore open the connection with withGenomes().
  */
 
-// src_nucleotide_accession carries a RefSeq prefix and a version suffix that
-// contigs.nuc_core does not, so both are stripped before comparing.
+// Matching a protein to its contig.
+//
+// src_nucleotide_accession carries a version suffix that contigs.nuc_core never
+// has, so that is always stripped. The RefSeq prefix is the awkward part:
+// nuc_core has it stripped on 64% of rows and kept on the other 36%, so neither
+// form alone finds every contig. Stripping only, which is what this did, matched
+// 24,711 of 29,687 records and made every location and replicon filter
+// undercount: the chromosome filter returned 3,465 records where 5,556 qualify.
+// Both forms are therefore tried. The comparison is an existence test, so a
+// contig present under both spellings is still counted once.
+const VERSIONLESS = "SUBSTR(src_nucleotide_accession, 1, CASE WHEN INSTR(src_nucleotide_accession, '.') > 0 THEN INSTR(src_nucleotide_accession, '.') - 1 ELSE LENGTH(src_nucleotide_accession) END)"
 const NUC_CORE = "REPLACE(REPLACE(REPLACE(src_nucleotide_accession,'NZ_',''),'NC_',''),'NG_','')"
 const BARE = `SUBSTR(${NUC_CORE}, 1, CASE WHEN INSTR(${NUC_CORE}, '.') > 0 THEN INSTR(${NUC_CORE}, '.') - 1 ELSE LENGTH(${NUC_CORE}) END)`
+
+/** Matches contigs.nuc_core whichever spelling the row uses. */
+const MATCHES_CONTIG = `c.nuc_core IN (${BARE}, ${VERSIONLESS})`
 
 export function buildFacetWhere(url: URL): { where: string[]; params: any[] } {
   const where: string[] = []
@@ -38,7 +50,7 @@ export function buildFacetWhere(url: URL): { where: string[]; params: any[] } {
 
   const locations = list('location')
   if (locations.length) {
-    where.push(`EXISTS (SELECT 1 FROM gen.contigs c WHERE c.nuc_core = ${BARE}
+    where.push(`EXISTS (SELECT 1 FROM gen.contigs c WHERE ${MATCHES_CONTIG}
                         AND c.genomad_classification IN (${locations.map(() => '?').join(',')}))`)
     params.push(...locations)
   }
@@ -47,7 +59,7 @@ export function buildFacetWhere(url: URL): { where: string[]; params: any[] } {
   if (replicons.length) {
     // mob_rep_type holds a comma-separated list, so match the name as a member of it
     const clause = replicons.map(() => `(',' || REPLACE(c.mob_rep_type, ', ', ',') || ',') LIKE ?`).join(' OR ')
-    where.push(`EXISTS (SELECT 1 FROM gen.contigs c WHERE c.nuc_core = ${BARE} AND (${clause}))`)
+    where.push(`EXISTS (SELECT 1 FROM gen.contigs c WHERE ${MATCHES_CONTIG} AND (${clause}))`)
     params.push(...replicons.map((r) => `%,${r},%`))
   }
 

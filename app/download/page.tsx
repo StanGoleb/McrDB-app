@@ -1,17 +1,54 @@
 import Link from "next/link"
+import fs from "node:fs"
+import path from "node:path"
 
-type Bundle = {
-  title: string
-  file: string
-  size: string
-  desc: string
-}
+// The page renders per request so the advertised sizes are read off the files
+// being served. Written down, they go stale the moment the data is rebuilt: the
+// mmseqs index was advertised as 2.4 GB while the file had grown to 3.05.
+export const dynamic = "force-dynamic"
+
+type Bundle = { title: string; file: string; filename: string; desc: string }
+
+const DATA_DIR = process.env.MCRDB_DATA_DIR
+  ? path.resolve(process.env.MCRDB_DATA_DIR)
+  : path.resolve(process.cwd(), "public", "data", "api")
 
 const BUNDLES: Bundle[] = [
-  { title: "Protein records", file: "proteins", size: "77 MB", desc: "Curated mcr proteins with metadata: the main table (proteins.sqlite)." },
-  { title: "Genomes & gene hits", file: "genomes", size: "5.2 GB", desc: "Assemblies, contigs and per-gene hits (genomes.sqlite)." },
-  { title: "MMseqs hits index", file: "mmseqs", size: "2.4 GB", desc: "Precomputed MMseqs2 hits backing the family browser (mmseqs_index.sqlite)." },
+  { title: "Protein records", file: "proteins", filename: "proteins.sqlite", desc: "Curated mcr proteins with metadata: the main table (proteins.sqlite)." },
+  { title: "Genomes & gene hits", file: "genomes", filename: "genomes.sqlite", desc: "Assemblies, contigs and per-gene hits (genomes.sqlite)." },
+  { title: "MMseqs hits index", file: "mmseqs", filename: "mmseqs_index.sqlite", desc: "Precomputed MMseqs2 hits backing the family browser (mmseqs_index.sqlite)." },
 ]
+
+// Counted from the file rather than written down, for the same reason as the
+// sizes. The file is 18 MB and does not change while the process runs, so the
+// count is taken once.
+let fastaCountCache: number | null = null
+
+function fastaCount(): number {
+  if (fastaCountCache !== null) return fastaCountCache
+  try {
+    const p = path.join(DATA_DIR, "mcrdb_proteins.fasta")
+    let n = 0
+    const buf = fs.readFileSync(p)
+    for (let i = 0; i < buf.length; i++) {
+      if (buf[i] === 0x3e && (i === 0 || buf[i - 1] === 0x0a)) n++
+    }
+    fastaCountCache = n
+    return n
+  } catch {
+    fastaCountCache = 0
+    return 0
+  }
+}
+
+function fileSize(filename: string): string {
+  try {
+    const bytes = fs.statSync(path.join(DATA_DIR, filename)).size
+    return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`
+  } catch {
+    return "download"
+  }
+}
 
 function DownloadIcon() {
   return (
@@ -51,7 +88,7 @@ export default function DownloadPage() {
               download
             >
               <DownloadIcon />
-              {b.size}
+              {fileSize(b.filename)}
             </a>
           </div>
         ))}
@@ -62,7 +99,7 @@ export default function DownloadPage() {
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-primary/20 bg-card p-5">
           <div className="min-w-0">
             <h3 className="text-base font-medium">All proteins as CSV</h3>
-            <p className="text-sm text-muted-foreground">Every column of the protein table in one file (~45 MB).</p>
+            <p className="text-sm text-muted-foreground">Every column of the protein table in one file (about 47 MB).</p>
           </div>
           <a
             className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md bg-secondary px-4 text-sm font-medium text-secondary-foreground transition-colors hover:bg-secondary/85"
@@ -80,7 +117,7 @@ export default function DownloadPage() {
           <div className="min-w-0">
             <h3 className="text-base font-medium">All mcr proteins as FASTA</h3>
             <p className="text-sm text-muted-foreground">
-              29,687 curated sequences, ready for a local BLAST or MMseqs2 search. Headers carry the record id,
+              {fastaCount().toLocaleString("en-US")} curated sequences, ready for a local BLAST or MMseqs2 search. Headers carry the record id,
               subfamily, organism and source accession.
             </p>
           </div>
@@ -90,7 +127,7 @@ export default function DownloadPage() {
             download
           >
             <DownloadIcon />
-            18 MB
+            {fileSize("mcrdb_proteins.fasta")}
           </a>
         </div>
         <div className="rounded-lg border bg-muted/30 p-4 text-sm">

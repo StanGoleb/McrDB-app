@@ -23,8 +23,8 @@ export default function DocsPage() {
     { name: "mcrdb_closest_qcov", description: "Query coverage against the closest reference sequence." },
     { name: "mcrdb_pident", description: "Percent identity of this record against its query/reference accession (mcrdb_query_accession)." },
     { name: "mcrdb_qcov", description: "Query coverage of this record against its query/reference accession." },
-    { name: "mcrdb_other_arg_contig", description: "Number of other antibiotic-resistance genes (AMRFinderPlus) on the same contig as this mcr, from the genome scan. Blank when the record has no linked genome assembly (about 8.5% of records)." },
-    { name: "mcrdb_other_mrg_contig", description: "Number of other metal-resistance genes (MetHMM, E-value at most 1e-5) on the same contig. Blank when the record has no linked assembly." },
+    { name: "mcrdb_other_arg_contig", description: "How many distinct other antibiotic-resistance genes (AMRFinderPlus) sit on the same contig as this mcr. Distinct gene names, so three copies of one gene count once. Blank for 8.5% of records, either because the record has no linked assembly (5.6%) or because its contig was not carried into the genome database." },
+    { name: "mcrdb_other_mrg_contig", description: "How many distinct other metal-resistance genes (MetHMM, E-value at most 1e-5) sit on the same contig, counted the same way. Blank under the same conditions." },
     { name: "mcrdb_other_arg_assembly", description: "As mcrdb_other_arg_contig, counted across the whole assembly rather than a single contig." },
     { name: "mcrdb_other_mrg_assembly", description: "As mcrdb_other_mrg_contig, counted across the whole assembly rather than a single contig." },
     { name: "mcr-*_pident", description: "Dynamic MMseqs-derived percent identity for the selected family/subfamily filter (appears only when similarity filtering is on)." },
@@ -40,6 +40,8 @@ export default function DocsPage() {
     { name: "mcrdb_host_group", description: "Coarse host category (Human, Mammal, Bird, Fish, Invertebrate, Plant, Environment, …), derived from the normalized host." },
     { name: "mcrdb_host_common", description: "Normalized species-level host (e.g. pig, chicken), cleaned so spelling/case variants collapse to one entry." },
     { name: "mcrdb_host_scientific", description: "Normalized scientific (species) name of the host." },
+    { name: "mcrdb_genus", description: "Genus of the bacterium carrying the gene, curated from the source organism name so strain labels and spelling variants collapse. 68 genera; drives the bacterial genus filter." },
+    { name: "mcrdb_species", description: "Species of the bacterium carrying the gene, curated the same way. 226 species, against 1,055 distinct raw organism strings, most of the difference being strain designations." },
     { name: "mcrdb_environment", description: "Hand-curated sample category (e.g. Clinical / human, Animals, Food / food chain, Surface water)." },
     { name: "mcrdb_collection_year", description: "Collection year parsed from the collection date, used by the year-range filter." },
     { name: "mcrdb_collection_date_iso", description: "Collection date normalized to ISO format, when parseable." },
@@ -233,8 +235,12 @@ export default function DocsPage() {
               Loci are compared by gene content rather than by gene names. Product text in GenBank is free text, not a
               controlled vocabulary, so the same gene appears as “IS26 family transposase” in one record and
               “transposase IS26” in another. Every flanking protein is therefore clustered by{" "}
-              <span className="font-medium text-foreground">sequence</span> at 50% identity over 80% coverage, and each
-              cluster is treated as one gene family.
+              <span className="font-medium text-foreground">sequence</span> over 80% coverage, and each cluster is
+              treated as one gene family. The grouping itself uses 50% identity; the drawings let you re-colour at 60,
+              70, 80 or 90%, because how similar two genes must be to count as the same gene depends on what you are
+              comparing. The grouping barely moves with that choice: across 30% to 90% identity the number of distinct
+              arrangements stays between 5,889 and 5,968, while the number of gene families it is built from rises from
+              11,910 to 17,821.
             </p>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
               Each locus then becomes the set of families around it, with the mcr gene itself excluded because it is
