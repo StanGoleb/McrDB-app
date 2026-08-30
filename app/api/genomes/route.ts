@@ -9,7 +9,6 @@ type GenomeRow = {
   n_contigs_mcr: number | null
   n_contigs_coex: number | null
   annotated_environment: string | null
-  paired_accession?: string | null
 }
 
 // Columns clients may sort by. Keys are the values the frontend sends; each maps
@@ -32,8 +31,6 @@ function shapeGenomeRow(row: any): GenomeRow {
     n_contigs_mcr: row.n_contigs_mcr ?? null,
     n_contigs_coex: row.n_contigs_coex ?? null,
     annotated_environment: row.annotated_environment ?? null,
-    // The other NCBI accession for the same physical assembly, when there is one.
-    paired_accession: row.paired_accession ?? null,
   }
 }
 
@@ -60,11 +57,8 @@ export async function GET(request: Request) {
     const where: string[] = []
     const params: unknown[] = []
     if (q) {
-      // Search both accessions of a pair. The listing shows the RefSeq row, so
-      // pasting the GenBank accession of the same assembly would otherwise find
-      // nothing.
-      where.push(`(assembly_id LIKE ? ESCAPE '\\' OR paired_accession LIKE ? ESCAPE '\\')`)
-      params.push(`%${escapeLike(q)}%`, `%${escapeLike(q)}%`)
+      where.push(`assembly_id LIKE ? ESCAPE '\\'`)
+      params.push(`%${escapeLike(q)}%`)
     }
     if (environment) {
       where.push('annotated_environment = ?')
@@ -74,21 +68,14 @@ export async function GET(request: Request) {
 
     const db = getDb('genomes')
 
-    // Both accessions of an assembly are listed, because both are real NCBI
-    // records with their own annotation and either may be the one a reader
-    // arrived with. paired_accession names the other, so the pairing is visible
-    // rather than looking like a duplicate row. Set by
-    // app/curation/mark_refseq_twins.py.
-    const primaryOnly = whereSql
-
-    const totalRow = db.prepare(`SELECT COUNT(*) AS cnt FROM assemblies ${primaryOnly}`).get(...params)
+    const totalRow = db.prepare(`SELECT COUNT(*) AS cnt FROM assemblies ${whereSql}`).get(...params)
     const total = totalRow ? Number(totalRow.cnt ?? 0) : 0
     const rows = db
       .prepare(
         `SELECT assembly_id, ncbi_url, n_contigs_total, n_contigs_mcr, n_contigs_coex,
-                annotated_environment, paired_accession
+                annotated_environment
          FROM assemblies
-         ${primaryOnly}
+         ${whereSql}
          ORDER BY ${orderBy}
          LIMIT ? OFFSET ?`,
       )

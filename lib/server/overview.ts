@@ -15,7 +15,7 @@ import { getDb, withGenomes } from '@/lib/server/db'
 export type Overview = {
   proteins: { records: number; uniqueSequences: number; families: number; subfamilies: number }
   origin: { genera: number; species: number; countries: number; yearMin: number; yearMax: number; withYear: number }
-  genomes: { assemblies: number; assemblyRows: number; mcrContigs: number; mcrContigRows: number; contigs: number; contigRows: number; neighbourhoodGenes: number; groups: number; islands: number; annotations: number }
+  genomes: { assemblies: number; assemblyRows: number; mcrContigs: number; contigs: number; neighbourhoodGenes: number; groups: number; islands: number; annotations: number }
 }
 
 let cached: Overview | null = null
@@ -45,18 +45,10 @@ function compute(): Overview {
       withYear: one(p, 'SELECT COUNT(*) AS v FROM proteins WHERE mcrdb_collection_year > 0'),
     },
     genomes: {
-      // The headline is the annotated contig, which is what the tables hold and
-      // what the analysis works on. Where NCBI holds both the GenBank and the
-      // RefSeq copy of an assembly, both annotations are loaded and the same
-      // sequence appears twice; the distinct-sequence count is reported beside
-      // it rather than in place of it, because the two annotations are not
-      // interchangeable, their gene calls differ.
       assemblies: one(p, 'SELECT COUNT(DISTINCT src_assembly_accession) AS v FROM proteins WHERE src_assembly_accession IS NOT NULL'),
       assemblyRows: one(g, 'SELECT COUNT(*) AS v FROM assemblies'),
       mcrContigs: one(g, 'SELECT COUNT(*) AS v FROM contigs WHERE has_mcr = 1'),
-      mcrContigRows: one(g, 'SELECT COUNT(*) AS v FROM contigs WHERE has_mcr = 1 AND redundant_of IS NULL'),
       contigs: one(g, 'SELECT COUNT(*) AS v FROM contigs'),
-      contigRows: one(g, 'SELECT COUNT(*) AS v FROM contigs WHERE redundant_of IS NULL'),
       neighbourhoodGenes: one(g, 'SELECT COUNT(*) AS v FROM contig_cds'),
       groups: one(g, 'SELECT COUNT(DISTINCT group_id) AS v FROM contig_group'),
       islands: one(g, 'SELECT COUNT(*) AS v FROM islands'),
