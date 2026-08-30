@@ -72,7 +72,7 @@ export default function ResourceSummary() {
 
         <Group
           title="Genomic context"
-          note={`Each mcr gene is placed on its contig, with every annotated gene within 10 kb either side and the recurring arrangements grouped. Contigs and assemblies are counted as distinct sequences: NCBI keeps one assembly under both a GenBank and a RefSeq accession, which would otherwise count ${fmt(genomes.mcrContigRows - genomes.mcrContigs)} mcr contigs twice.`}
+          note={`Each mcr gene is placed on its contig, with every annotated gene within 10 kb either side and the recurring arrangements grouped. Contigs are counted as annotated records: ${fmt(genomes.mcrContigRows)} of them are distinct DNA sequences, the rest being the second annotation NCBI holds where an assembly exists as both a GenBank and a RefSeq copy.`}
         >
           <Tile value={fmt(genomes.mcrContigs)} label="contigs carrying mcr" href="/genomes" />
           <Tile value={fmt(genomes.neighbourhoodGenes)} label="neighbouring genes" />

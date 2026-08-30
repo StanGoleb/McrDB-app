@@ -74,15 +74,12 @@ export async function GET(request: Request) {
 
     const db = getDb('genomes')
 
-    // One row per physical assembly.
-    //
-    // NCBI keeps the same assembly under a GenBank GCA_ and a RefSeq GCF_
-    // accession and the table holds both, so a plain listing shows every such
-    // genome twice: 24,329 rows over 19,223 assemblies. is_primary marks the row
-    // to show, set by app/curation/mark_refseq_twins.py, which keeps the RefSeq
-    // accession, the same preference the protein deduplication uses.
-    // paired_accession carries the other one so neither NCBI record is lost.
-    const primaryOnly = whereSql ? `${whereSql} AND is_primary = 1` : 'WHERE is_primary = 1'
+    // Both accessions of an assembly are listed, because both are real NCBI
+    // records with their own annotation and either may be the one a reader
+    // arrived with. paired_accession names the other, so the pairing is visible
+    // rather than looking like a duplicate row. Set by
+    // app/curation/mark_refseq_twins.py.
+    const primaryOnly = whereSql
 
     const totalRow = db.prepare(`SELECT COUNT(*) AS cnt FROM assemblies ${primaryOnly}`).get(...params)
     const total = totalRow ? Number(totalRow.cnt ?? 0) : 0
