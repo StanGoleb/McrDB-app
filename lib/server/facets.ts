@@ -19,7 +19,7 @@ const BARE = `SUBSTR(${NUC_CORE}, 1, CASE WHEN INSTR(${NUC_CORE}, '.') > 0 THEN 
 
 export function buildFacetWhere(url: URL): { where: string[]; params: any[] } {
   const where: string[] = []
-  const params: any[] = []
+  const params: unknown[] = []
 
   const list = (param: string) =>
     (url.searchParams.get(param) || '').split(',').map((s) => s.trim()).filter(Boolean)
@@ -69,7 +69,7 @@ export function buildFacetWhere(url: URL): { where: string[]; params: any[] } {
  */
 export function buildThresholdWhere(url: URL): { where: string[]; params: any[] } {
   const where: string[] = []
-  const params: any[] = []
+  const params: unknown[] = []
   const pidentMin = Number(url.searchParams.get('pident_min') || '0')
   const qcovMin = Number(url.searchParams.get('qcov_min') || '0')
   if (Number.isFinite(pidentMin) && pidentMin > 0) { where.push('mcrdb_closest_pident >= ?'); params.push(pidentMin) }

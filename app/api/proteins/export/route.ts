@@ -20,7 +20,7 @@ function buildValueClause(column: string, values: string[]) {
 
 function buildLineageWhere(prefix: 'src_mcr' | 'mcrdb_closest', families: string[], subfamilies: string[]) {
   const clauses: string[] = []
-  const params: any[] = []
+  const params: unknown[] = []
 
   const familyClause = buildValueClause(`${prefix}_family`, families)
   if (familyClause.sql) {
@@ -81,7 +81,7 @@ export async function GET(request: Request) {
     const subfamilyParam = url.searchParams.get('subfamily')
     const hostsParam = url.searchParams.get('host')
 
-    let rows: any[] = []
+    let rows: unknown[] = []
 
     if (targetsParam) {
       const targets = targetsParam.split(',').map(s => s.trim()).filter(Boolean)
@@ -128,7 +128,7 @@ export async function GET(request: Request) {
       if (annotatedOnly) {
         const threshold = buildThresholdWhere(url)
         const where: string[] = [annotatedLineage.sql, hostWhere.sql, ...facet.where, ...threshold.where].filter(Boolean)
-        const params: any[] = [...annotatedLineage.params, ...hostWhere.params, ...facet.params, ...threshold.params]
+        const params: unknown[] = [...annotatedLineage.params, ...hostWhere.params, ...facet.params, ...threshold.params]
 
         const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''
         const stmt = db.prepare(`SELECT * FROM proteins ${whereSql}`)
@@ -142,10 +142,10 @@ export async function GET(request: Request) {
         const threshold = buildThresholdWhere(url)
 
         const annotatedWhere: string[] = [annotatedLineage.sql, hostWhere.sql, ...facet.where, ...threshold.where].filter(Boolean)
-        const annotatedParams: any[] = [...annotatedLineage.params, ...hostWhere.params, ...facet.params, ...threshold.params]
+        const annotatedParams: unknown[] = [...annotatedLineage.params, ...hostWhere.params, ...facet.params, ...threshold.params]
 
         const closestWhere: string[] = [closestLineage.sql, hostWhere.sql, ...facet.where, ...threshold.where].filter(Boolean)
-        const closestParams: any[] = [...closestLineage.params, ...hostWhere.params, ...facet.params, ...threshold.params]
+        const closestParams: unknown[] = [...closestLineage.params, ...hostWhere.params, ...facet.params, ...threshold.params]
 
         const annotatedSql = `SELECT * FROM proteins WHERE ${annotatedWhere.join(' AND ')}`
         const closestSql = `SELECT * FROM proteins WHERE ${closestWhere.join(' AND ')}`
@@ -166,7 +166,7 @@ export async function GET(request: Request) {
       const facet = buildFacetWhere(url)
       const threshold = buildThresholdWhere(url)
       const where: string[] = [...facet.where, ...threshold.where]
-      const params: any[] = [...facet.params, ...threshold.params]
+      const params: unknown[] = [...facet.params, ...threshold.params]
       if (hosts.length > 0) {
         where.push(`mcrdb_host_common IN (${hosts.map(() => '?').join(',')})`)
         params.push(...hosts)
@@ -211,7 +211,7 @@ export async function POST(request: Request) {
         if (acc) { const list = map.get(acc) || []; list.push(rest); map.set(acc, list) }
         if (pid) { const list = map.get(pid) || []; list.push(rest); map.set(pid, list) }
       }
-      const ordered: any[] = []
+      const ordered: unknown[] = []
       for (const t of idList) {
         const list = map.get(String(t)) || []
         for (const item of list) ordered.push(item)
@@ -219,7 +219,7 @@ export async function POST(request: Request) {
       return ordered
     }
 
-    let rows: any[] = []
+    let rows: unknown[] = []
     if (targets.length > 0) {
       rows = resolveOrdered(targets)
     } else {

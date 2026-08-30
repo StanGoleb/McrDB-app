@@ -53,7 +53,7 @@ export async function GET(request: Request) {
     const subfamilies = parseList(subfamilyParam)
 
     const where: string[] = ['src_country IS NOT NULL', "TRIM(src_country) <> ''"]
-    const params: any[] = []
+    const params: unknown[] = []
 
     if (families.length === 1) {
       where.push('src_mcr_family = ?')

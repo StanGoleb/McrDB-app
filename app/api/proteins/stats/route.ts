@@ -30,7 +30,7 @@ export async function GET(request: Request) {
     }
 
     const where: string[] = []
-    const params: any[] = []
+    const params: unknown[] = []
     const familySql = lineage(families, 'family')
     if (familySql) {
       where.push(familySql)

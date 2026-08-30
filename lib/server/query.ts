@@ -82,7 +82,7 @@ function compileOne(c: Condition, params: any[], unknown: string[]): string | nu
     const main = field === 'family' ? 'src_mcr_family' : 'src_mcr_subfamily'
     const clos = field === 'family' ? 'mcrdb_closest_family' : 'mcrdb_closest_subfamily'
     if (c.closest) {
-      const p1: any[] = [], p2: any[] = []
+      const p1: unknown[] = [], p2: unknown[] = []
       const a = inClause(main, vals, p1), b = inClause(clos, vals, p2)
       params.push(...p1, ...p2)
       sql = `(${a} OR ${b})`
@@ -106,7 +106,7 @@ function compileOne(c: Condition, params: any[], unknown: string[]): string | nu
   } else if (field === 'id') {
     if (!val) return null
     const vals = splitVals(val)
-    const p1: any[] = [], p2: any[] = []
+    const p1: unknown[] = [], p2: unknown[] = []
     const a = inClause('mcrdb_id', vals, p1), b = inClause('src_protein_accession', vals, p2)
     params.push(...p1, ...p2)
     sql = `(${a} OR ${b})`
@@ -158,7 +158,7 @@ function normaliseCondition(c: any, invalid: string[]): Condition | null {
 }
 
 export function compileQuery(conditions: Condition[] | undefined | null): { sql: string; params: any[]; unknownFields: string[]; invalidConditions: string[] } {
-  const params: any[] = []
+  const params: unknown[] = []
   const unknownFields: string[] = []
   const invalidConditions: string[] = []
   if (!Array.isArray(conditions) || conditions.length === 0) return { sql: '1=1', params, unknownFields, invalidConditions }

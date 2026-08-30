@@ -26,7 +26,7 @@ let cachedUnfiltered: Payload | null = null
 function compute(q: string, environment: string): Payload {
   const db = getDb('genomes')
   const where: string[] = ['c.has_mcr=1', 'c.length IS NOT NULL', 'c.length > 0']
-  const params: any[] = []
+  const params: unknown[] = []
   if (q) { where.push(`a.assembly_id LIKE ? ESCAPE '\\'`); params.push(`%${escapeLike(q)}%`) }
   if (environment) { where.push('a.annotated_environment = ?'); params.push(environment) }
   const rows = db

@@ -55,7 +55,7 @@ export async function GET(request: Request) {
     const q = (url.searchParams.get('q') ?? '').trim()
     const environment = (url.searchParams.get('environment') ?? '').trim()
     const where: string[] = []
-    const params: any[] = []
+    const params: unknown[] = []
     if (q) {
       where.push(`assembly_id LIKE ? ESCAPE '\\'`)
       params.push(`%${escapeLike(q)}%`)

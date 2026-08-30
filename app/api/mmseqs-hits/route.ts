@@ -41,7 +41,7 @@ export async function GET(request: Request) {
     const source = unfiltered && hasBestHits(db) ? 'mmseqs_best_hits' : 'mmseqs_hits'
 
     const whereClauses: string[] = ['family = ?']
-    const params: any[] = [family]
+    const params: unknown[] = [family]
     if (subfamily) {
       whereClauses.push('subfamily = ?')
       params.push(subfamily)
