@@ -29,10 +29,16 @@ function compute(q: string, environment: string): Payload {
   const params: unknown[] = []
   if (q) { where.push(`a.assembly_id LIKE ? ESCAPE '\\'`); params.push(`%${escapeLike(q)}%`) }
   if (environment) { where.push('a.annotated_environment = ?'); params.push(environment) }
+  // Left join, and only insist on the assembly row when a filter needs it.
+  //
+  // 2,245 mcr contigs have no assembly accession at all, so an inner join
+  // dropped them and the chart summed 32,681 contigs where there are 34,926,
+  // without saying it had left any out.
+  if (q || environment) where.push('a.assembly_id IS NOT NULL')
   const rows = db
     .prepare(
       `SELECT c.length AS len, c.genomad_classification AS cls
-       FROM contigs c JOIN assemblies a ON a.assembly_id = c.assembly_id
+       FROM contigs c LEFT JOIN assemblies a ON a.assembly_id = c.assembly_id
        WHERE ${where.join(' AND ')}`,
     )
     .all(...params) as { len: number; cls: string | null }[]
