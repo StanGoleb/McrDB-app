@@ -32,7 +32,12 @@ export async function GET(request: Request) {
         `SELECT
            COALESCE(NULLIF(TRIM(src_mcr_family), ''), 'missing') AS family,
            COUNT(*) AS count,
-           COUNT(DISTINCT COALESCE(NULLIF(TRIM(src_mcr_subfamily), ''), 'missing')) AS subfamilyCount
+           -- Records with no subfamily are not a subfamily. Mapping the empty
+           -- ones to the string 'missing' and counting distinct values added one
+           -- to every family that has any: mcr-1 read 38 against 37, mcr-3 42
+           -- against 41.
+           COUNT(DISTINCT CASE WHEN TRIM(COALESCE(src_mcr_subfamily,'')) NOT IN ('', 'missing')
+                               THEN src_mcr_subfamily END) AS subfamilyCount
          FROM proteins
          GROUP BY COALESCE(NULLIF(TRIM(src_mcr_family), ''), 'missing')
          ORDER BY family COLLATE NOCASE`

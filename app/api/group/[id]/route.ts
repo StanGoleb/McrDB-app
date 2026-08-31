@@ -65,11 +65,24 @@ export async function GET(_request: Request, context: any) {
       .sort((a, b) => a.median - b.median)
       .map(({ cluster, label, median, isMcr }) => ({ cluster, label, median, isMcr }))
 
-    const totalContigs = variants.reduce((s, v) => s + v.size, 0)
+    // The whole group, not the part drawn.
+    //
+    // group_variant_genes holds only the representatives, capped at thirty
+    // variants per group by the pipeline, because a figure with hundreds of
+    // stacked loci cannot be read. Summing what is drawn therefore understates
+    // the group: group 1 came out as 30 arrangements over 2,362 contigs where it
+    // has 782 over 4,019. The totals are read from the full variant map, and the
+    // page says how many of them are drawn.
+    const totals = db
+      .prepare(`SELECT COUNT(*) AS contigs, COUNT(DISTINCT variant_idx) AS variants
+                FROM contig_variant WHERE group_id = ?`)
+      .get(id) as { contigs: number; variants: number } | undefined
+    const totalContigs = Number(totals?.contigs ?? 0) || variants.reduce((s, v) => s + v.size, 0)
+    const totalVariants = Number(totals?.variants ?? 0) || variants.length
     // Whether a rendered clinker comparison figure exists for this group (same
     // location the /api/clinker/[group] route serves from).
     const hasClinker = fs.existsSync(path.join(process.env.MCRDB_DATA_DIR || '/data', 'clinker_groups', `g${id}.html`))
-    return NextResponse.json({ groupId: id, level, variants, columns, totalContigs, hasClinker })
+    return NextResponse.json({ groupId: id, level, variants, columns, totalContigs, totalVariants, hasClinker })
   } catch (err: any) {
     return serverError('group/[id]', err)
   }

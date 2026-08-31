@@ -18,7 +18,7 @@ type Column = { cluster: string; label: string; median: number; isMcr: boolean }
 export default function GroupPage() {
   const params = useParams()
   const id = String(params?.id ?? '')
-  const [data, setData] = React.useState<{ variants: Variant[]; columns: Column[]; totalContigs: number; hasClinker?: boolean } | null>(null)
+  const [data, setData] = React.useState<{ variants: Variant[]; columns: Column[]; totalContigs: number; totalVariants: number; hasClinker?: boolean } | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [level, setLevel] = React.useState<ClusterLevel>(DEFAULT_CLUSTER_LEVEL)
 
@@ -51,9 +51,13 @@ export default function GroupPage() {
         <h1 className="text-2xl font-bold">Gene neighbourhood group #{id}</h1>
         {data && (
           <p className="mt-1 text-sm text-muted-foreground">
-            {data.variants.length} distinct arrangement{data.variants.length === 1 ? '' : 's'} across{' '}
-            {data.totalContigs.toLocaleString()} mcr contigs. All variants share most of their flanking genes (grouped by
-            gene families clustered by sequence, not annotation text); the differences between rows are the point.
+            {data.totalVariants.toLocaleString()} distinct arrangement{data.totalVariants === 1 ? '' : 's'} across{' '}
+            {data.totalContigs.toLocaleString()} mcr contigs
+            {data.totalVariants > data.variants.length
+              ? `, of which the ${data.variants.length} most common are drawn below`
+              : ''}
+            . All variants share most of their flanking genes (grouped by gene families clustered by sequence, not
+            annotation text); the differences between rows are the point.
             {data.hasClinker && (
               <>
                 {' '}
