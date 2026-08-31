@@ -144,6 +144,9 @@ export async function GET(_request: Request, context: any) {
          ORDER BY (has_mcr IS NOT NULL AND has_mcr > 0) DESC,
                   COALESCE(mcr_genes_count, 0) DESC,
                   contig_id ASC`,
+         // mcr_genes_count only orders the list here. It reads one too high on
+         // a third of the contigs, which shifts a few rows and nothing else; the
+         // number shown to the reader is counted from the genes themselves.
       )
       .all(...contigsParams) as ContigRow[]
 

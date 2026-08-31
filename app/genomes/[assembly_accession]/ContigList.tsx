@@ -691,6 +691,12 @@ export default function ContigList({ contigs, assemblyKey }: { contigs: ContigWi
         const nMge = c.mge_elements?.length ?? 0
         const nTn = c.tncomp_elements?.length ?? 0
         const contigHasMcr = !!c.has_mcr || c.hits.some((h) => h.is_mcr === 1)
+        // Counted from the genes actually on the contig rather than from
+        // contigs.mcr_genes_count, which reads one too high on a third of them:
+        // 11,145 contigs carry that column as 2 where the hit table, the CDS
+        // table and the drawing all show one gene. Counting the hits keeps the
+        // badge and the map saying the same thing.
+        const nMcr = c.hits.filter((h) => h.is_mcr === 1).length
         const hasMobility = !!(c.mob_rep_type || c.mob_relaxase_type || c.mob_mpf_type)
 
         return (
@@ -703,7 +709,7 @@ export default function ContigList({ contigs, assemblyKey }: { contigs: ContigWi
                 {c.mob_relaxase_type && <Badge title="mobility inferred from the MOBsuite relaxase and MPF typing">{mobility(c)}</Badge>}
                 {contigHasMcr ? (
                   <span className="text-xs px-2 py-0.5 rounded border bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30">
-                    mcr×{c.mcr_genes_count ?? 1}
+                    mcr×{nMcr || 1}
                   </span>
                 ) : null}
                 {nArg > 0 && <span className="text-xs px-2 py-0.5 rounded border bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30">arg×{nArg}</span>}
