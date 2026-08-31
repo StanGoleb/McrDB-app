@@ -10,11 +10,11 @@ export const dynamic = 'force-dynamic'
 // sequence into gene families, loci reduced to distinct arrangements, and
 // arrangements grouped by shared family content.
 //
-// This deliberately does NOT read `neighborhood_types`. That table holds the
-// earlier pass that grouped loci by the free TEXT of their flanking gene
-// products (stage 19), which the analysis superseded because annotation
-// wording splits identical loci apart: it holds 23,752 types against the 5,887
-// arrangements the sequence clustering resolves from the same loci.
+// An earlier pass grouped these loci by the free text of their flanking gene
+// products (stage 19). It was superseded because annotation wording splits
+// identical loci apart, and its tables have been dropped: it resolved 23,752
+// types where the sequence clustering resolves 5,887 arrangements from the same
+// loci.
 //
 // Query parameters:
 //   q=...            substring search in the group's flanking-gene products
