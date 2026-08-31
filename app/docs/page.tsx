@@ -242,7 +242,7 @@ export default function DocsPage() {
               <span className="font-mono">mcr?</span> was never called mcr by its depositor at all. The dash marks the
               slot a family would occupy. Our own closest-reference call is reported beside the label and never inside
               it, so an inference is never shown as an annotation. The four states are 23,343, 4,024, 6 and 2,314
-              records, and the Annotation status filter selects any combination of them.
+              records, and 95% of the candidates now carry a gene neighbourhood, and the Annotation status filter selects any combination of them.
             </p>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
               Loci are compared by gene content rather than by gene names. Product text in GenBank is free text, not a
@@ -252,8 +252,8 @@ export default function DocsPage() {
               treated as one gene family. The grouping itself uses 50% identity; the drawings let you re-colour at 60,
               70, 80 or 90%, because how similar two genes must be to count as the same gene depends on what you are
               comparing. The grouping barely moves with that choice: across 30% to 90% identity the number of distinct
-              arrangements stays between 5,883 and 5,957, while the number of gene families it is built from rises from
-              6,138 to 8,109.
+              arrangements stays between 6,701 and 6,943, while the number of gene families it is built from rises from
+              6,371 to 8,819.
             </p>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
               Each locus then becomes the set of families around it, with the mcr gene itself excluded because it is

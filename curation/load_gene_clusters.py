@@ -124,7 +124,11 @@ def main(db_path, flank_dir):
         else:
             labels[nuc] = "mcr?"
 
-    for table, contig_col in (("group_variant_genes", "contig"), ("neighborhood_genes", "contig")):
+    # neighborhood_genes belonged to the superseded text grouping and may be gone.
+    tables = [t for (t,) in con.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('group_variant_genes','neighborhood_genes')")]
+    for table in tables:
+        contig_col = "contig"
         cols = {r[1] for r in con.execute(f"PRAGMA table_info({table})")}
         for lv in LEVELS:
             if f"cluster{lv}" not in cols:
@@ -155,7 +159,7 @@ def main(db_path, flank_dir):
         print(f"{table}: {hit:,} of {len(rows):,} gene rows matched a cluster, "
               f"{len(labelled):,} mcr genes labelled with their subfamily")
 
-    for table in ("group_variant_genes", "neighborhood_genes"):
+    for table in tables:
         for lv in LEVELS:
             con.execute(f"CREATE INDEX IF NOT EXISTS idx_{table}_c{lv} ON {table}(cluster{lv})")
     con.commit()
