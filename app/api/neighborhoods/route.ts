@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic'
 // An earlier pass grouped these loci by the free text of their flanking gene
 // products (stage 19). It was superseded because annotation wording splits
 // identical loci apart, and its tables have been dropped: it resolved 23,752
-// types where the sequence clustering resolves 6,746 arrangements from the same
+// types where the sequence clustering resolves 7,641 arrangements from the same
 // loci.
 //
 // Query parameters:
