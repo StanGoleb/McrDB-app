@@ -34,7 +34,19 @@ export async function GET(_request: Request, context: any) {
       return NextResponse.json({ error: 'protein not found' }, { status: 404 })
     }
 
-    return NextResponse.json(stripPidentQcov(row))
+    // How many records share this protein accession.
+    //
+    // A RefSeq WP_ accession names a protein, not a locus, so every genome
+    // carrying an identical protein carries the same accession:
+    // WP_049589868.1 is on 4,431 of our records. Returning one of them with no
+    // word about the rest makes an arbitrary pick look like the answer, so the
+    // count travels with it and the page can offer the others.
+    const acc = (row as any).src_protein_accession
+    const shared = acc
+      ? Number((db.prepare('SELECT COUNT(*) AS n FROM proteins WHERE src_protein_accession = ?').get(acc) as any)?.n ?? 1)
+      : 1
+
+    return NextResponse.json({ ...stripPidentQcov(row), mcrdb_records_with_this_accession: shared })
   } catch (err: any) {
     return serverError('proteins/[protein_accession]', err)
   }

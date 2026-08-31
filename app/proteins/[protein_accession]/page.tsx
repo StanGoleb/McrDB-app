@@ -131,6 +131,13 @@ export default function ProteinDetailsPage() {
         ['Country', protein.src_country],
         ['Isolation source', protein.src_isolation_source],
         ['Source protein accession', protein.src_protein_accession],
+        // A RefSeq WP_ accession names a protein, not a locus, so the same one
+        // can sit on thousands of genomes. Say so rather than showing one of
+        // them as though it were the only one.
+        ...(Number(protein.mcrdb_records_with_this_accession) > 1
+          ? [['Records sharing this accession',
+              `${Number(protein.mcrdb_records_with_this_accession).toLocaleString('en-US')}, one per genome carrying an identical protein`] as [string, string]]
+          : []),
         ['Nucleotide accession', protein.src_nucleotide_accession],
         ['Assembly accession', protein.src_assembly_accession],
         ['Raw host (NCBI)', protein.src_host],
