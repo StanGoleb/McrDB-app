@@ -1,14 +1,25 @@
 import { NextResponse } from 'next/server'
+import { annotationStatus, annotationLabel } from '@/lib/annotation'
 import { serverError } from '@/lib/server/errors'
 import { ID_LIST_CLAUSE, idListParams } from '@/lib/server/idlist'
 import { getDb, withGenomes, clampPage, clampPageSize , sortableColumns } from '@/lib/server/db'
 import { buildFacetWhere, buildThresholdWhere } from '@/lib/server/facets'
 import { DIRECT_LIMIT, MAX_TARGETS } from '@/lib/server/targets'
 
+/**
+ * Adds the annotation status and its label to a row on the way out.
+ *
+ * Derived rather than stored, so it can never drift from the columns it is
+ * computed from, and so the four states are defined in one place.
+ */
+function withAnnotation(row: any) {
+  return { ...row, mcrdb_annotation_status: annotationStatus(row), mcrdb_annotation_label: annotationLabel(row) }
+}
+
 function stripPidentQcov(row: any) {
   // drop the internal mmseqs query-vs-target metrics from list output
   const { mcrdb_pident, mcrdb_qcov, ...rest } = row
-  return rest
+  return withAnnotation(rest)
 }
 
 function buildValueClause(column: string, values: string[]) {

@@ -25,6 +25,7 @@ type FiltersPayload = {
   pidentMin?: number
   qcovMin?: number
   annotatedOnly?: boolean
+  annotation?: string[]
   similarityEnabled?: boolean
 }
 
@@ -42,6 +43,14 @@ type Props = {
   initialQcovMin?: number
   onApplyAction?: (filters: FiltersPayload) => void
 }
+// The four states a record's source annotation can be in, most complete first.
+const ANNOTATION_OPTIONS = [
+  { value: 'named', label: 'Named subfamily', example: 'mcr-1.1', hint: 'The source names both the family and the subfamily.' },
+  { value: 'family', label: 'Family only', example: 'mcr-1.?', hint: 'The source names the family; the subfamily is unresolved.' },
+  { value: 'unnamed', label: 'mcr, family unnamed', example: 'mcr-?', hint: 'The source calls the protein mcr but names no family.' },
+  { value: 'candidate', label: 'Candidate', example: 'mcr?', hint: 'The source does not call it mcr; it was found by the reference search.' },
+]
+
 export default function FiltersPanel({ initialFamilies = null, initialSubfamilies = null, initialHosts = null, initialHostGroups = null, initialEnvironments = null, initialYearMin = null, initialYearMax = null, initialAnnotatedOnly = true, initialSimilarityEnabled = false, initialPidentMin = DEFAULT_PIDENT_MIN, initialQcovMin = DEFAULT_QCOV_MIN, onApplyAction }: Props) {
   const [indexMap, setIndexMap] = useState<Record<string, string[]>>({})
   const [families, setFamilies] = useState<string[]>([])
@@ -76,6 +85,8 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
   const [pidentMin, setPidentMin] = useState<number>(initialPidentMin)
   const [qcovMin, setQcovMin] = useState<number>(initialQcovMin)
   const [annotatedOnly, setAnnotatedOnly] = useState<boolean>(initialAnnotatedOnly)
+  // Which of the four annotation states to show. Empty means all of them.
+  const [annotation, setAnnotation] = useState<string[]>([])
   const [similarityEnabled, setSimilarityEnabled] = useState<boolean>(initialSimilarityEnabled)
   const router = useRouter()
 
@@ -252,6 +263,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
       pidentMin,
       qcovMin,
       annotatedOnly,
+      annotation,
       similarityEnabled: finalSimilarity,
     }
     if (onApplyAction) {
@@ -281,6 +293,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
     setYearMin(null)
     setYearMax(null)
     setAnnotatedOnly(true)
+    setAnnotation([])
     setSimilarityEnabled(false)
     setPidentMin(90)
     setQcovMin(95)
@@ -288,7 +301,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
     if (onApplyAction) {
       setSelectedGenera([]); setSelectedSpecies([]); setSelectedCountries([])
       setSelectedLocations([]); setSelectedReplicons([])
-      const payload: FiltersPayload = { families: [], subfamilies: [], hosts: [], hostGroups: [], environments: [], genera: [], species: [], countries: [], locations: [], replicons: [], yearMin: null, yearMax: null, pidentMin: DEFAULT_PIDENT_MIN, qcovMin: DEFAULT_QCOV_MIN, annotatedOnly: true, similarityEnabled: false }
+      const payload: FiltersPayload = { families: [], subfamilies: [], hosts: [], hostGroups: [], environments: [], genera: [], species: [], countries: [], locations: [], replicons: [], yearMin: null, yearMax: null, pidentMin: DEFAULT_PIDENT_MIN, qcovMin: DEFAULT_QCOV_MIN, annotatedOnly: true, annotation: [], similarityEnabled: false }
       onApplyAction(payload)
       try { document.cookie = `mcr_filters=; path=/; max-age=0` } catch (e) {}
       return
@@ -346,8 +359,24 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
             className="mt-3 flex items-center gap-2 text-left"
           >
             <Checkbox checked={annotatedOnly} tabIndex={-1} className="pointer-events-none" />
-            <span className="text-sm text-muted-foreground">Show only annotated</span>
+            <span className="text-sm text-muted-foreground">Match the family on the source annotation only</span>
           </button>
+
+          <label className="text-sm text-muted-foreground mt-3 mb-1">Annotation status</label>
+          <div className="flex flex-col gap-1">
+            {ANNOTATION_OPTIONS.map((o) => (
+              <label key={o.value} className="flex items-start gap-2" title={o.hint}>
+                <Checkbox
+                  checked={annotation.includes(o.value)}
+                  onCheckedChange={(v: any) => toggle(annotation, setAnnotation, o.value, Boolean(v))}
+                />
+                <span className="text-sm leading-tight">
+                  {o.label} <span className="font-mono text-xs text-muted-foreground">{o.example}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">Nothing ticked shows every record.</p>
         </div>
 
 

@@ -94,16 +94,35 @@ def main(db_path, flank_dir):
             "WHERE is_mcr=1 AND hit_start IS NOT NULL"):
         anchors.setdefault(nuc, []).append((s, e))
 
-    # family label per contig, for the mcr gene itself
+    # Label for the mcr gene itself, in the same four states the table uses.
+    #
+    # A question mark marks the level the source did not give, and the dash marks
+    # the slot a family would occupy: "mcr-1.?" is a known family with an
+    # unresolved subfamily, "mcr-?" is called mcr with no family named, and
+    # "mcr?" is a record the source never called mcr, found by the reference
+    # search. The label is built from the source only, so the drawing never
+    # presents our own call as the depositor's.
+    def missing(v):
+        return v is None or v in ("", "missing", "None")
+
+    products = {}
+    for nuc, prod in con.execute(
+            "SELECT nuc_core, gene_label FROM hits WHERE is_mcr=1"):
+        products.setdefault(nuc, prod or "")
+
     labels = {}
     for nuc, fam, sub in con.execute(
             "SELECT nuc_core, mcr_family, mcr_subfamily FROM hits WHERE is_mcr=1"):
         if nuc in labels:
             continue
-        if sub and sub not in ("missing", "None"):
+        if not missing(fam) and not missing(sub):
             labels[nuc] = sub
-        elif fam and fam not in ("missing", "None"):
-            labels[nuc] = fam
+        elif not missing(fam):
+            labels[nuc] = f"{fam}.?"
+        elif "mcr" in products.get(nuc, "").lower():
+            labels[nuc] = "mcr-?"
+        else:
+            labels[nuc] = "mcr?"
 
     for table, contig_col in (("group_variant_genes", "contig"), ("neighborhood_genes", "contig")):
         cols = {r[1] for r in con.execute(f"PRAGMA table_info({table})")}

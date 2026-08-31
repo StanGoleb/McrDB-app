@@ -63,6 +63,24 @@ export function buildFacetWhere(url: URL): { where: string[]; params: any[] } {
     params.push(...replicons.map((r) => `%,${r},%`))
   }
 
+  // Annotation status. The four states are a property of the source columns, so
+  // they translate into predicates on those columns rather than needing a stored
+  // one. "unnamed" and "candidate" both have no family; they differ only in
+  // whether the product string calls the protein mcr at all.
+  const statuses = list('annotation')
+  if (statuses.length) {
+    const parts: string[] = []
+    const named = "src_mcr_family NOT IN ('missing','') AND src_mcr_family IS NOT NULL AND src_mcr_subfamily NOT IN ('missing','') AND src_mcr_subfamily IS NOT NULL"
+    const familyOnly = "src_mcr_family NOT IN ('missing','') AND src_mcr_family IS NOT NULL AND (src_mcr_subfamily IN ('missing','') OR src_mcr_subfamily IS NULL)"
+    const noFamily = "(src_mcr_family IN ('missing','') OR src_mcr_family IS NULL)"
+    const saysMcr = "LOWER(COALESCE(src_product_name,'')) LIKE '%mcr%'"
+    if (statuses.includes('named')) parts.push(`(${named})`)
+    if (statuses.includes('family')) parts.push(`(${familyOnly})`)
+    if (statuses.includes('unnamed')) parts.push(`(${noFamily} AND ${saysMcr})`)
+    if (statuses.includes('candidate')) parts.push(`(${noFamily} AND NOT ${saysMcr})`)
+    if (parts.length) where.push(`(${parts.join(' OR ')})`)
+  }
+
   const ymin = Number(url.searchParams.get('year_min') || '')
   const ymax = Number(url.searchParams.get('year_max') || '')
   if (Number.isFinite(ymin) && ymin > 0) { where.push('mcrdb_collection_year >= ?'); params.push(ymin) }

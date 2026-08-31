@@ -40,6 +40,8 @@ export default function DocsPage() {
     { name: "mcrdb_host_group", description: "Coarse host category (Human, Mammal, Bird, Fish, Invertebrate, Plant, Environment, …), derived from the normalized host." },
     { name: "mcrdb_host_common", description: "Normalized species-level host (e.g. pig, chicken), cleaned so spelling/case variants collapse to one entry." },
     { name: "mcrdb_host_scientific", description: "Normalized scientific (species) name of the host." },
+    { name: "mcrdb_annotation_status", description: "How completely the source annotated the record: named (family and subfamily given), family (family only), unnamed (called mcr but no family named), candidate (not called mcr; found by the reference search). Derived, not stored." },
+    { name: "mcrdb_annotation_label", description: "The gene name to print, built from the source annotation alone. A question mark marks the level the source did not give: mcr-1.1 fully named, mcr-1.? family known and subfamily unresolved, mcr-? called mcr with no family, mcr? never called mcr. Our own call travels separately in mcrdb_closest_subfamily." },
     { name: "mcrdb_genus", description: "Genus of the bacterium carrying the gene, curated from the source organism name so strain labels and spelling variants collapse. 68 genera; drives the bacterial genus filter." },
     { name: "mcrdb_species", description: "Species of the bacterium carrying the gene, curated the same way. 226 species, against 1,055 distinct raw organism strings, most of the difference being strain designations." },
     { name: "mcrdb_environment", description: "Hand-curated sample category (e.g. Clinical / human, Animals, Food / food chain, Surface water)." },
@@ -230,6 +232,17 @@ export default function DocsPage() {
               means the same thing on the group pages, in the comparison figures and in the underlying analysis. It
               comfortably contains the composite transposon that carries mcr-1 and the context around it, which works
               out at a median of ten flanking genes per locus.
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+              Every record was found by the same search against the reference prototypes, so every one is an mcr
+              candidate. What differs is how much the depositor said, and the label keeps that visible rather than
+              flattening it: <span className="font-mono">mcr-1.1</span> is fully named,{" "}
+              <span className="font-mono">mcr-1.?</span> gives the family with the subfamily unresolved,{" "}
+              <span className="font-mono">mcr-?</span> is called mcr with no family named, and{" "}
+              <span className="font-mono">mcr?</span> was never called mcr by its depositor at all. The dash marks the
+              slot a family would occupy. Our own closest-reference call is reported beside the label and never inside
+              it, so an inference is never shown as an annotation. The four states are 23,343, 4,024, 6 and 2,314
+              records, and the Annotation status filter selects any combination of them.
             </p>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
               Loci are compared by gene content rather than by gene names. Product text in GenBank is free text, not a
