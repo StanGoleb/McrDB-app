@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { serverError } from '@/lib/server/errors'
-import { getDb, clampPage, clampPageSize , sortableColumns } from '@/lib/server/db'
+import { getDb, clampPage, clampPageSize , sortableColumns, sortExpression } from '@/lib/server/db'
 import { compileQuery, KNOWN_FIELDS, type Condition } from '@/lib/server/query'
 
 function stripPidentQcov(row: any) {
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     const sortDir = String(body.sortDir || '').toLowerCase() === 'desc' ? 'DESC' : 'ASC'
 
     let sql = `SELECT * FROM proteins WHERE ${whereSql}`
-    if (sortBy && sortableColumns('proteins').has(sortBy)) sql += ` ORDER BY ${sortBy} ${sortDir}`
+    if (sortBy && sortableColumns('proteins').has(sortBy)) sql += ` ORDER BY ${sortExpression(sortBy)} ${sortDir}`
     sql += ' LIMIT ? OFFSET ?'
 
     const rows = db.prepare(sql).all(...params, pageSize, offset)

@@ -154,7 +154,28 @@ export function withEggnog(name: DbName = 'genomes'): boolean {
 // then looks clickable while the sort is silently dropped. Names come from
 // SQLite itself, never from the request, and membership is still checked before
 // the name reaches the SQL.
+// Columns the listing returns that are computed rather than stored. Every
+// returned column is offered as sortable in the table, so one that the schema
+// does not know would look clickable and do nothing. Each maps to the SQL that
+// reproduces it; the annotation status orders from the most complete source
+// annotation to the least, which is more useful than alphabetical.
+const NAMED = "src_mcr_family NOT IN ('missing','') AND src_mcr_family IS NOT NULL AND src_mcr_subfamily NOT IN ('missing','') AND src_mcr_subfamily IS NOT NULL"
+const HAS_FAMILY = "src_mcr_family NOT IN ('missing','') AND src_mcr_family IS NOT NULL"
+const SAYS_MCR = "LOWER(COALESCE(src_product_name,'')) LIKE '%mcr%'"
+
+export const DERIVED_SORT: Record<string, string> = {
+  mcrdb_annotation_status: `CASE WHEN ${NAMED} THEN 0 WHEN ${HAS_FAMILY} THEN 1 WHEN ${SAYS_MCR} THEN 2 ELSE 3 END`,
+  mcrdb_annotation_label: `CASE WHEN ${NAMED} THEN src_mcr_subfamily
+                                WHEN ${HAS_FAMILY} THEN src_mcr_family || '.?'
+                                WHEN ${SAYS_MCR} THEN 'mcr-?' ELSE 'mcr?' END`,
+}
+
 const sortableCache = new Map<string, Set<string>>()
+
+/** The SQL to order by for a column name that has already been allowlisted. */
+export function sortExpression(column: string): string {
+  return DERIVED_SORT[column] ?? column
+}
 
 export function sortableColumns(table: string, name: DbName = 'proteins'): Set<string> {
   const key = `${name}.${table}`
@@ -162,6 +183,7 @@ export function sortableColumns(table: string, name: DbName = 'proteins'): Set<s
   if (!set) {
     const rows = getDb(name).prepare(`PRAGMA table_info(${table})`).all()
     set = new Set(rows.map((c: any) => String(c.name)))
+    if (table === 'proteins') for (const k of Object.keys(DERIVED_SORT)) set.add(k)
     sortableCache.set(key, set)
   }
   return set

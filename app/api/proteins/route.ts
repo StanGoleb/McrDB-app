@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { annotationStatus, annotationLabel } from '@/lib/annotation'
 import { serverError } from '@/lib/server/errors'
 import { ID_LIST_CLAUSE, idListParams } from '@/lib/server/idlist'
-import { getDb, withGenomes, clampPage, clampPageSize , sortableColumns } from '@/lib/server/db'
+import { getDb, withGenomes, clampPage, clampPageSize , sortableColumns, sortExpression } from '@/lib/server/db'
 import { buildFacetWhere, buildThresholdWhere } from '@/lib/server/facets'
 import { DIRECT_LIMIT, MAX_TARGETS } from '@/lib/server/targets'
 
@@ -112,7 +112,7 @@ export async function GET(request: Request) {
 
         let sql = `SELECT * FROM proteins ${whereSql}`
         if (sortBy && allowedSortColumns.has(sortBy)) {
-          sql += ` ORDER BY ${sortBy} ${sortDir}`
+          sql += ` ORDER BY ${sortExpression(sortBy)} ${sortDir}`
         }
         sql += ' LIMIT ? OFFSET ?'
 
@@ -143,7 +143,7 @@ export async function GET(request: Request) {
 
       let sql = `SELECT * FROM (${unionSql})`
       if (sortBy && allowedSortColumns.has(sortBy)) {
-        sql += ` ORDER BY ${sortBy} ${sortDir}`
+        sql += ` ORDER BY ${sortExpression(sortBy)} ${sortDir}`
       }
       sql += ' LIMIT ? OFFSET ?'
 
@@ -177,7 +177,7 @@ export async function GET(request: Request) {
 
     let sql = `SELECT * FROM proteins ${whereSql}`
     if (sortBy && allowedSortColumns.has(sortBy)) {
-      sql += ` ORDER BY ${sortBy} ${sortDir}`
+      sql += ` ORDER BY ${sortExpression(sortBy)} ${sortDir}`
     }
     sql += ' LIMIT ? OFFSET ?'
 
@@ -268,7 +268,7 @@ export async function POST(request: Request) {
       const totalStmt = db.prepare(`SELECT COUNT(*) as cnt FROM proteins ${whereSql}`)
       const totalRow = totalStmt.get(...params)
       const total = totalRow ? totalRow.cnt : 0
-      const sql = `SELECT * FROM proteins ${whereSql} ORDER BY ${sortBy} ${sortDir} LIMIT ? OFFSET ?`
+      const sql = `SELECT * FROM proteins ${whereSql} ORDER BY ${sortExpression(sortBy)} ${sortDir} LIMIT ? OFFSET ?`
       const pageOffset = (page - 1) * pageSize
       const rowsPage = db.prepare(sql).all(...params, pageSize, pageOffset)
       const items = rowsPage.map(stripPidentQcov)
