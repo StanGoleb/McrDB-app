@@ -141,4 +141,15 @@
   .leaflet-container {
     background-color: var(--muted) !important;
   }
+  /*
+    Grey the basemap, the way the previous provider's light style was.
+    OpenStreetMap ships one colour scheme, so the desaturation happens here. It
+    is scoped to the tile pane on purpose: the choropleth and the timeline dots
+    live in the overlay and marker panes and must keep their colour, which is
+    the whole point of the figure. The slight lift stops the water reading as
+    heavy grey under a filled country.
+  */
+  .leaflet-tile-pane {
+    filter: grayscale(1) brightness(1.06);
+  }
 }
