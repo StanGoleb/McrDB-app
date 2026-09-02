@@ -246,8 +246,9 @@ export default function NeighborhoodsIndex() {
                 <span className="flex items-center gap-1.5">
                   mcr families
                   <Hint>
-                    Which mcr families the contigs in this group carry. Amber marks a group carrying more than one
-                    named family: the same gene neighbourhood around different mcr genes.
+                    Which mcr families the contigs in this group carry, and how many contigs carry each.
+                    &ldquo;cross-family&rdquo; marks a group that spans more than one named family, meaning the same
+                    gene neighbourhood was found around different mcr genes.
                   </Hint>
                 </span>
               </TableHead>
@@ -275,16 +276,25 @@ export default function NeighborhoodsIndex() {
                   <TableCell className="tabular-nums">{t.n_contigs.toLocaleString()}</TableCell>
                   <TableCell className="tabular-nums">{t.n_variants.toLocaleString()}</TableCell>
                   <TableCell>
-                    <span className="flex flex-wrap gap-1">
+                    <span className="flex flex-wrap items-center gap-1">
                       {Object.entries(t.families).sort((a, b) => b[1] - a[1]).map(([f, n]) => (
                         <span
                           key={f}
-                          className={`rounded border px-1.5 py-0.5 text-[11px] ${t.n_families > 1 && f !== 'missing' ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'text-muted-foreground'}`}
+                          className="rounded border px-1.5 py-0.5 text-[11px] text-muted-foreground"
                           title={f === 'missing' ? 'The source gave no mcr family for these genes' : undefined}
                         >
                           {f === 'missing' ? 'mcr-?' : f}{n > 1 ? ` ×${n}` : ''}
                         </span>
                       ))}
+                      {/* Spanning several families is a fact about the group, not about any
+                          one family in it, so it is its own mark rather than a colour on
+                          the chips: colouring mcr-1 amber reads as saying something about
+                          mcr-1. */}
+                      {t.n_families > 1 && (
+                        <span className="rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[11px] text-amber-700 dark:text-amber-300">
+                          cross-family
+                        </span>
+                      )}
                     </span>
                   </TableCell>
                   <TableCell>
