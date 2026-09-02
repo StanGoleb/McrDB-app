@@ -3,6 +3,7 @@
 import { DEFAULT_PIDENT_MIN, DEFAULT_QCOV_MIN } from '@/lib/constants'
 import { useEffect, useMemo, useState } from "react"
 import { ChevronDown } from 'lucide-react'
+import { Hint } from '@/components/ui/hint'
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -398,22 +399,30 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
             </Popover>
           )}
 
-          <button
-            type="button"
-            onClick={() => setAnnotatedOnly((v) => !v)}
-            className="mt-3 flex items-center gap-2 text-left"
-          >
-            <Checkbox checked={annotatedOnly} tabIndex={-1} className="pointer-events-none" />
-            <span className="text-sm text-muted-foreground">Use the NCBI annotation only</span>
-          </button>
-          <p className="mt-1 mb-1 text-xs text-muted-foreground">
-            Off also matches records whose family we assigned ourselves, from the closest reference sequence.
-          </p>
+          <div className="mt-3 flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setAnnotatedOnly((v) => !v)}
+              className="flex items-center gap-2 text-left"
+            >
+              <Checkbox checked={annotatedOnly} tabIndex={-1} className="pointer-events-none" />
+              <span className="text-sm text-muted-foreground">Use the NCBI annotation only</span>
+            </button>
+            <Hint>
+              On, a family matches only what the depositor annotated. Off, it also matches the family we assigned
+              ourselves from the closest reference sequence, which brings in candidates NCBI never called mcr.
+            </Hint>
+          </div>
 
-          <label className="text-sm text-muted-foreground mt-3 mb-1">Annotation status</label>
+          <div className="mt-3 mb-1 flex items-center gap-1.5">
+            <label className="text-sm text-muted-foreground">Annotation status</label>
+            <Hint href="/docs">
+              How completely the depositor named the gene. Nothing ticked shows every record.
+            </Hint>
+          </div>
           <div className="flex flex-col gap-1">
             {ANNOTATION_OPTIONS.map((o) => (
-              <label key={o.value} className="flex items-start gap-2" title={o.hint}>
+              <label key={o.value} className="flex items-start gap-2">
                 <Checkbox
                   checked={annotation.includes(o.value)}
                   onCheckedChange={(v: any) => toggle(annotation, setAnnotation, o.value, Boolean(v))}
@@ -421,10 +430,10 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
                 <span className="text-sm leading-tight">
                   {o.label} <span className="font-mono text-xs text-muted-foreground">{o.example}</span>
                 </span>
+                <Hint className="mt-0.5">{o.hint}</Hint>
               </label>
             ))}
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">Nothing ticked shows every record.</p>
         </div>
 
 
@@ -588,7 +597,10 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
         </div>
 
         <div className="flex flex-col w-full">
-          <label className="text-sm text-muted-foreground mb-1">Collection year</label>
+          <div className="mb-1 flex items-center gap-1.5">
+            <label className="text-sm text-muted-foreground">Collection year</label>
+            <Hint>Records with no collection year are excluded once a year is set.</Hint>
+          </div>
           <div className="flex items-center gap-2">
             <input
               type="number"
@@ -614,9 +626,6 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
               className="border-input w-full rounded-md border px-3 py-2 text-sm"
             />
           </div>
-          <p className="text-xs text-muted-foreground mt-1">
-            Records with no collection year are excluded once a year is set.
-          </p>
         </div>
 
         <div className="flex flex-col w-full">

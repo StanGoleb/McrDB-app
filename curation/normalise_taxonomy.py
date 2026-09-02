@@ -24,6 +24,13 @@ Three kinds of string are wrong, and they need different answers:
     organism, so no genus is the honest answer; the raw string stays in
     src_organism and the record stays in every count.
 
+  a taxon is named, but above the rank of genus
+      "Enterobacteriaceae bacterium DFI.7.85", "Gammaproteobacteria bacterium"
+    The -aceae ending is a family and -bacteria a class, and NCBI writes
+    "<taxon> bacterium" precisely to say the genus is not known. Real names, but
+    a genus column that offers Gammaproteobacteria is offering something that
+    cannot be picked as a genus, so these get NULL too.
+
   a genus is named but the species is not
       "uncultured Klebsiella sp." names the genus and explicitly refuses the
     species, so mcrdb_species becomes NULL instead of "uncultured Klebsiella".
@@ -43,7 +50,13 @@ import sys
 BAD_GENERA = {
     "hospital", "synthetic", "bacterium", "uncultured",
     "Candidatus", "Cloning", "Expression", "Vector", "[Pasteurella]",
+    "Enterobacteriaceae", "Aeromonadaceae", "Moraxellaceae",
+    "Betaproteobacteria", "Gammaproteobacteria",
 }
+
+# Endings that place a name above the rank of genus: family, order, class,
+# phylum. Checked against the whole name, so a genus is never caught by them.
+ABOVE_GENUS = re.compile(r"(aceae|ales|ineae|bacteria|bacteriia|ota|otina)$")
 
 # Words that mark a string as naming no organism.
 NOT_AN_ORGANISM = re.compile(
@@ -75,6 +88,8 @@ def parse(organism):
     if not match:
         return None, None
     genus = match.group(1)
+    if ABOVE_GENUS.search(genus):
+        return None, None
 
     if len(tokens) < 2 or NO_SPECIES.match(tokens[1]) or not tokens[1][:1].islower():
         return genus, None

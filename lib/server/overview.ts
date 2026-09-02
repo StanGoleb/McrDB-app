@@ -30,6 +30,22 @@ function compute(): Overview {
   const g = withGenomes('genomes')
   const one = (db: any, sql: string) => Number((db.prepare(sql).get() as any)?.v ?? 0)
 
+  // Resistance and metal-resistance calls on the mcr contigs, in one pass.
+  //
+  // No index helps here: the hit table is 8.3 million rows in a 5 GB file and
+  // both columns are mostly NULL, so any form of the test reads the table. What
+  // does help is not reading it twice -- as two counts this was 2.5 seconds and
+  // the first render of the landing page waited for all of it. The scan is
+  // restricted to the mcr contigs because the table covers every contig of
+  // every assembly downloaded, 1.27 million of them, and its total says nothing
+  // about the neighbourhoods the landing page is describing. Both columns hold
+  // a gene name or NULL, never an empty string.
+  const calls = g.prepare(
+    `SELECT SUM(CASE WHEN amr_gene IS NOT NULL THEN 1 ELSE 0 END) AS arg,
+            SUM(CASE WHEN metgene_gene IS NOT NULL THEN 1 ELSE 0 END) AS metal
+     FROM hits WHERE contig_class = 'mcr_contig'`,
+  ).get() as { arg: number; metal: number }
+
   const years = p.prepare(
     'SELECT MIN(mcrdb_collection_year) AS lo, MAX(mcrdb_collection_year) AS hi FROM proteins WHERE mcrdb_collection_year > 0',
   ).get() as { lo: number; hi: number } | undefined
@@ -83,10 +99,9 @@ function compute(): Overview {
       // Restricted to the mcr contigs. The hit table covers every contig of
       // every assembly downloaded, 1.27 million of them, so its total says
       // nothing about the neighbourhoods this paragraph is describing.
-      argCalls: one(g, `SELECT COUNT(*) AS v FROM hits h JOIN contigs c ON c.nuc_core = h.nuc_core
-                        WHERE c.has_mcr = 1 AND TRIM(COALESCE(h.amr_gene, '')) <> ''`),
-      metalCalls: one(g, `SELECT COUNT(*) AS v FROM hits h JOIN contigs c ON c.nuc_core = h.nuc_core
-                          WHERE c.has_mcr = 1 AND TRIM(COALESCE(h.metgene_gene, '')) <> ''`),
+      //
+      argCalls: calls.arg,
+      metalCalls: calls.metal,
       annotations: one(g, 'SELECT COUNT(*) AS v FROM hits'),
     },
   }
