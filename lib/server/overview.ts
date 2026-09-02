@@ -16,7 +16,7 @@ export type Overview = {
   proteins: { records: number; uniqueSequences: number; families: number; subfamilies: number }
   origin: { genera: number; species: number; countries: number; yearMin: number; yearMax: number; withYear: number }
   genomes: {
-    assemblies: number; assemblyRows: number; mcrContigs: number; contigs: number
+    sourceGenomes: number; assemblies: number; assemblyRows: number; mcrContigs: number; contigs: number
     neighbourhoodGenes: number; groups: number
     islands: number; islandContigs: number
     argCalls: number; metalCalls: number; annotations: number
@@ -50,12 +50,25 @@ function compute(): Overview {
       withYear: one(p, 'SELECT COUNT(*) AS v FROM proteins WHERE mcrdb_collection_year > 0'),
     },
     genomes: {
-      // Two different questions, and they have two different answers. This one
-      // is how many assemblies the protein records name. assemblyRows is how
-      // many assembly records were downloaded and annotated, which is larger
-      // because NCBI keeps 5,106 of these genomes under both a GenBank and a
-      // RefSeq accession and both copies were loaded. Neither is wrong; they
-      // are labelled apart so the page cannot read as if they were the same.
+      // How many genomes the records come from. This is the headline figure:
+      // one number, counted once per physical genome.
+      //
+      // NCBI issues the same assembly a GenBank GCA_ and a RefSeq GCF_
+      // accession that share their numeric core, so GCA_014851915.1 and
+      // GCF_014851915.1 are one genome. Counting accession strings instead
+      // counts 99 of these genomes twice, because a genome whose records come
+      // partly from each copy is cited under both. Counting the core counts it
+      // once, which is what "the records come from N genomes" has to mean.
+      //
+      // The other two are kept because they answer different questions and both
+      // appear on the site: `assemblies` is how many accession strings the
+      // records name, `assemblyRows` how many assembly records the pipeline
+      // downloaded and parsed. Neither is the number of genomes.
+      sourceGenomes: one(p, `SELECT COUNT(DISTINCT SUBSTR(src_assembly_accession, 5,
+                               CASE WHEN INSTR(src_assembly_accession, '.') > 0
+                                    THEN INSTR(src_assembly_accession, '.') - 5
+                                    ELSE LENGTH(src_assembly_accession) - 4 END)) AS v
+                             FROM proteins WHERE src_assembly_accession IS NOT NULL`),
       assemblies: one(p, 'SELECT COUNT(DISTINCT src_assembly_accession) AS v FROM proteins WHERE src_assembly_accession IS NOT NULL'),
       assemblyRows: one(g, 'SELECT COUNT(*) AS v FROM assemblies'),
       mcrContigs: one(g, 'SELECT COUNT(*) AS v FROM contigs WHERE has_mcr = 1'),

@@ -77,15 +77,16 @@ export default function ResourceSummary() {
           <Tile value={fmt(genomes.mcrContigs)} label="contigs carrying mcr" href="/genomes" />
           <Tile value={fmt(genomes.neighbourhoodGenes)} label="neighbouring genes" />
           <Tile value={fmt(genomes.groups)} label="neighbourhood groups" href="/neighborhoods" />
-          <Tile value={fmt(genomes.assemblies)} label="assemblies cited" />
+          <Tile value={fmt(genomes.sourceGenomes)} label="source genomes" />
         </Group>
       </div>
 
       <p className="mt-4 text-sm text-muted-foreground">
         On those contigs sit {fmt(genomes.argCalls)} acquired resistance genes and {fmt(genomes.metalCalls)} metal-resistance
         genes, and {fmt(genomes.islands)} genomic islands predicted across {fmt(genomes.islandContigs)} chromosomal contigs.
-        The {fmt(genomes.assemblies)} assemblies the records cite were downloaded as {fmt(genomes.assemblyRows)} assembly
-        records, because NCBI keeps many of these genomes under both a GenBank and a RefSeq accession.{' '}
+        Those genomes reach the pipeline as {fmt(genomes.assemblyRows)} assembly records, because NCBI issues the same
+        assembly both a GenBank and a RefSeq accession and both copies are parsed; the records themselves are merged
+        across the two, so a gene deposited under both is one record here.{' '}
         <Link href="/docs" className="text-primary underline-offset-4 hover:underline">
           How the data was built
         </Link>{' '}
