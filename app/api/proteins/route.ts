@@ -3,7 +3,7 @@ import { annotationStatus, annotationLabel } from '@/lib/annotation'
 import { serverError } from '@/lib/server/errors'
 import { ID_LIST_CLAUSE, idListParams } from '@/lib/server/idlist'
 import { getDb, withGenomes, clampPage, clampPageSize , sortableColumns, sortExpression } from '@/lib/server/db'
-import { buildFacetWhere, buildThresholdWhere } from '@/lib/server/facets'
+import { buildFacetWhere, buildThresholdWhere, buildLineageWhere, buildHostWhere } from '@/lib/server/facets'
 import { DIRECT_LIMIT, MAX_TARGETS } from '@/lib/server/targets'
 
 /**
@@ -20,50 +20,6 @@ function stripPidentQcov(row: any) {
   // drop the internal mmseqs query-vs-target metrics from list output
   const { mcrdb_pident, mcrdb_qcov, ...rest } = row
   return withAnnotation(rest)
-}
-
-function buildValueClause(column: string, values: string[]) {
-  if (values.length === 1) {
-    return { sql: `${column} = ?`, params: [values[0]] }
-  }
-
-  if (values.length > 1) {
-    const placeholders = values.map(() => '?').join(',')
-    return { sql: `${column} IN (${placeholders})`, params: values.slice() }
-  }
-
-  return { sql: '', params: [] as any[] }
-}
-
-function buildLineageWhere(prefix: 'src_mcr' | 'mcrdb_closest', families: string[], subfamilies: string[]) {
-  const clauses: string[] = []
-  const params: unknown[] = []
-
-  const familyClause = buildValueClause(`${prefix}_family`, families)
-  if (familyClause.sql) {
-    clauses.push(familyClause.sql)
-    params.push(...familyClause.params)
-  }
-
-  const subfamilyClause = buildValueClause(`${prefix}_subfamily`, subfamilies)
-  if (subfamilyClause.sql) {
-    clauses.push(subfamilyClause.sql)
-    params.push(...subfamilyClause.params)
-  }
-
-  return {
-    sql: clauses.length > 0 ? clauses.join(' AND ') : '1=1',
-    params,
-  }
-}
-
-function buildHostWhere(hosts: string[]) {
-  // filter on the normalized host facet, not the messy raw src_host
-  const hostClause = buildValueClause('mcrdb_host_common', hosts)
-  return {
-    sql: hostClause.sql || '1=1',
-    params: hostClause.params,
-  }
 }
 
 export async function GET(request: Request) {

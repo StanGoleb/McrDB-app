@@ -15,7 +15,12 @@ import { getDb, withGenomes } from '@/lib/server/db'
 export type Overview = {
   proteins: { records: number; uniqueSequences: number; families: number; subfamilies: number }
   origin: { genera: number; species: number; countries: number; yearMin: number; yearMax: number; withYear: number }
-  genomes: { assemblies: number; assemblyRows: number; mcrContigs: number; contigs: number; neighbourhoodGenes: number; groups: number; islands: number; annotations: number }
+  genomes: {
+    assemblies: number; assemblyRows: number; mcrContigs: number; contigs: number
+    neighbourhoodGenes: number; groups: number
+    islands: number; islandContigs: number
+    argCalls: number; metalCalls: number; annotations: number
+  }
 }
 
 let cached: Overview | null = null
@@ -45,13 +50,30 @@ function compute(): Overview {
       withYear: one(p, 'SELECT COUNT(*) AS v FROM proteins WHERE mcrdb_collection_year > 0'),
     },
     genomes: {
+      // Two different questions, and they have two different answers. This one
+      // is how many assemblies the protein records name. assemblyRows is how
+      // many assembly records were downloaded and annotated, which is larger
+      // because NCBI keeps 5,106 of these genomes under both a GenBank and a
+      // RefSeq accession and both copies were loaded. Neither is wrong; they
+      // are labelled apart so the page cannot read as if they were the same.
       assemblies: one(p, 'SELECT COUNT(DISTINCT src_assembly_accession) AS v FROM proteins WHERE src_assembly_accession IS NOT NULL'),
       assemblyRows: one(g, 'SELECT COUNT(*) AS v FROM assemblies'),
       mcrContigs: one(g, 'SELECT COUNT(*) AS v FROM contigs WHERE has_mcr = 1'),
       contigs: one(g, 'SELECT COUNT(*) AS v FROM contigs'),
-      neighbourhoodGenes: one(g, 'SELECT COUNT(*) AS v FROM contig_cds'),
+      // The mcr gene sits in contig_cds alongside its neighbours, so counting
+      // the table counts the gene the neighbourhood is drawn around as one of
+      // its own neighbours. 38,071 of the 794,122 rows are the mcr genes.
+      neighbourhoodGenes: one(g, 'SELECT COUNT(*) AS v FROM contig_cds WHERE COALESCE(is_mcr, 0) = 0'),
       groups: one(g, 'SELECT COUNT(DISTINCT group_id) AS v FROM contig_group'),
       islands: one(g, 'SELECT COUNT(*) AS v FROM islands'),
+      islandContigs: one(g, 'SELECT COUNT(DISTINCT nuc_core) AS v FROM islands'),
+      // Restricted to the mcr contigs. The hit table covers every contig of
+      // every assembly downloaded, 1.27 million of them, so its total says
+      // nothing about the neighbourhoods this paragraph is describing.
+      argCalls: one(g, `SELECT COUNT(*) AS v FROM hits h JOIN contigs c ON c.nuc_core = h.nuc_core
+                        WHERE c.has_mcr = 1 AND TRIM(COALESCE(h.amr_gene, '')) <> ''`),
+      metalCalls: one(g, `SELECT COUNT(*) AS v FROM hits h JOIN contigs c ON c.nuc_core = h.nuc_core
+                          WHERE c.has_mcr = 1 AND TRIM(COALESCE(h.metgene_gene, '')) <> ''`),
       annotations: one(g, 'SELECT COUNT(*) AS v FROM hits'),
     },
   }

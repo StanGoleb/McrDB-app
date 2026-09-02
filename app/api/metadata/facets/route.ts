@@ -1,59 +1,115 @@
 import { NextResponse } from 'next/server'
 import { serverError } from '@/lib/server/errors'
-import { getDb } from '@/lib/server/db'
+import { getDb, withGenomes } from '@/lib/server/db'
+import {
+  buildFacetWhere,
+  buildThresholdWhere,
+  buildLineageWhere,
+  buildHostWhere,
+  listParam,
+} from '@/lib/server/facets'
 
-// Distinct values + count for the faceted filters, plus the collection-year range.
-export async function GET() {
+/**
+ * Values and counts for the faceted filters, plus the collection-year range.
+ *
+ * The counts obey whatever is already filtered, so the number beside a value is
+ * the number of records picking it would actually return, not its total in the
+ * database. Each facet is counted with its own filter left out (see the `skip`
+ * argument): counting a facet under its own selection would show the chosen
+ * value's total and zero everywhere else, and the list could never be widened.
+ *
+ * Being filter-aware makes this route depend on the request, so it is no longer
+ * cacheable and no longer a fixed cost; it is five GROUP BYs over 29,687 rows,
+ * which is milliseconds.
+ */
+
+type Row = { value: string; count: number }
+
+/** Alphabetical, case-insensitively, the way a reader scans a list for a name. */
+const byName = (a: Row, b: Row) => a.value.localeCompare(b.value, 'en', { sensitivity: 'base' })
+
+export async function GET(request: Request) {
   try {
-    const db = getDb('proteins')
+    const url = new URL(request.url)
+    // The facet clause reaches into the genome database for location and
+    // replicon, so the connection needs gen attached even when counting genera.
+    const db = withGenomes('proteins')
 
-    const groups = db.prepare(
-      `SELECT mcrdb_host_group AS value, COUNT(*) AS count
-       FROM proteins WHERE mcrdb_host_group IS NOT NULL AND TRIM(mcrdb_host_group) <> ''
-       GROUP BY mcrdb_host_group ORDER BY count DESC`
-    ).all()
+    const families = listParam(url, 'family')
+    const subfamilies = listParam(url, 'subfamily')
+    const hosts = listParam(url, 'host')
+    const annotatedOnly = url.searchParams.get('annotatedOnly') !== 'false'
 
-    const environments = db.prepare(
-      `SELECT mcrdb_environment AS value, COUNT(*) AS count
-       FROM proteins WHERE mcrdb_environment IS NOT NULL AND TRIM(mcrdb_environment) <> ''
-       GROUP BY mcrdb_environment ORDER BY count DESC`
-    ).all()
+    // Lineage is the one filter with two spellings: with the source-annotation
+    // switch off, a family matches our own closest call as well. The listing
+    // expresses that as a UNION of two queries; a count only needs the OR.
+    const lineage = (() => {
+      const annotated = buildLineageWhere('src_mcr', families, subfamilies)
+      if (annotatedOnly) return annotated
+      const closest = buildLineageWhere('mcrdb_closest', families, subfamilies)
+      return {
+        sql: `((${annotated.sql}) OR (${closest.sql}))`,
+        params: [...annotated.params, ...closest.params],
+      }
+    })()
 
+    const host = buildHostWhere(hosts)
+    const threshold = buildThresholdWhere(url)
+
+    /** Counts for one facet, under every filter except its own. */
+    const facet = (column: string, skip: string, extra = ''): Row[] => {
+      const scoped = buildFacetWhere(url, skip)
+      const where = [
+        `${column} IS NOT NULL AND TRIM(${column}) <> ''`,
+        extra,
+        skip === 'family' ? '' : lineage.sql,
+        skip === 'host' ? '' : host.sql,
+        ...scoped.where,
+        ...threshold.where,
+      ].filter(Boolean)
+      const params = [
+        ...(skip === 'family' ? [] : lineage.params),
+        ...(skip === 'host' ? [] : host.params),
+        ...scoped.params,
+        ...threshold.params,
+      ]
+      return db
+        .prepare(
+          `SELECT ${column} AS value, COUNT(*) AS count FROM proteins
+           WHERE ${where.join(' AND ')} GROUP BY ${column}`,
+        )
+        .all(...params) as Row[]
+    }
+
+    const host_groups = facet('mcrdb_host_group', 'host_group').sort(byName)
+    const environments = facet('mcrdb_environment', 'environment').sort(byName)
     // The bacterium itself. src_organism carries the strain designation, so it
     // is split into genus and binomial at build time; those are what the filters
     // use, and the raw string stays available as a column.
-    const genera = db.prepare(
-      `SELECT mcrdb_genus AS value, COUNT(*) AS count
-       FROM proteins WHERE mcrdb_genus IS NOT NULL AND TRIM(mcrdb_genus) <> ''
-       GROUP BY mcrdb_genus ORDER BY count DESC`
-    ).all()
-
-    const species = db.prepare(
-      `SELECT mcrdb_species AS value, COUNT(*) AS count
-       FROM proteins WHERE mcrdb_species IS NOT NULL AND TRIM(mcrdb_species) <> ''
-       GROUP BY mcrdb_species ORDER BY count DESC`
-    ).all()
-
-    const countries = db.prepare(
-      `SELECT src_country AS value, COUNT(*) AS count
-       FROM proteins WHERE src_country IS NOT NULL AND TRIM(src_country) <> ''
-       GROUP BY src_country ORDER BY count DESC`
-    ).all()
+    const genera = facet('mcrdb_genus', 'genus').sort(byName)
+    const species = facet('mcrdb_species', 'species').sort(byName)
+    const countries = facet('src_country', 'country').sort(byName)
 
     // Location and replicon are properties of the contig, not of the protein
-    // record, so they come from the genome database through the accession link.
+    // record, so they are counted over contigs rather than over records and are
+    // left as resource totals: a per-record count of them would mean a join per
+    // value, and the two are read as "what kinds of replicon exist here".
     const genomes = getDb('genomes')
-    const locations = genomes.prepare(
-      `SELECT genomad_classification AS value, COUNT(*) AS count
-       FROM contigs WHERE has_mcr = 1 AND genomad_classification IN ('plasmid','chromosome','virus')
-       GROUP BY genomad_classification ORDER BY count DESC`
-    ).all()
+    const locations = genomes
+      .prepare(
+        `SELECT genomad_classification AS value, COUNT(*) AS count
+         FROM contigs WHERE has_mcr = 1 AND genomad_classification IN ('plasmid','chromosome','virus')
+         GROUP BY genomad_classification`,
+      )
+      .all() as Row[]
 
-    const repliconRows = genomes.prepare(
-      `SELECT mob_rep_type AS raw, COUNT(*) AS count FROM contigs
-       WHERE has_mcr = 1 AND mob_rep_type IS NOT NULL AND TRIM(mob_rep_type) <> ''
-       GROUP BY mob_rep_type`
-    ).all() as Array<{ raw: string; count: number }>
+    const repliconRows = genomes
+      .prepare(
+        `SELECT mob_rep_type AS raw, COUNT(*) AS count FROM contigs
+         WHERE has_mcr = 1 AND mob_rep_type IS NOT NULL AND TRIM(mob_rep_type) <> ''
+         GROUP BY mob_rep_type`,
+      )
+      .all() as Array<{ raw: string; count: number }>
     // A contig can be typed with several replicons at once, and MOB-suite's own
     // internal cluster ids are not replicon names, so split and drop those.
     const repliconCounts = new Map<string, number>()
@@ -66,20 +122,22 @@ export async function GET() {
     }
     const replicons = [...repliconCounts.entries()]
       .map(([value, count]) => ({ value, count }))
-      .sort((a, b) => b.count - a.count)
+      .sort(byName)
 
-    const yr = db.prepare(
-      `SELECT MIN(mcrdb_collection_year) AS min, MAX(mcrdb_collection_year) AS max
-       FROM proteins WHERE mcrdb_collection_year IS NOT NULL`
-    ).get() as { min: number | null; max: number | null }
+    const yr = db
+      .prepare(
+        `SELECT MIN(mcrdb_collection_year) AS min, MAX(mcrdb_collection_year) AS max
+         FROM proteins WHERE mcrdb_collection_year IS NOT NULL`,
+      )
+      .get() as { min: number | null; max: number | null }
 
     return NextResponse.json({
-      host_groups: groups,
+      host_groups,
       environments,
       genera,
       species,
       countries,
-      locations,
+      locations: locations.sort(byName),
       replicons,
       year_min: yr?.min ?? null,
       year_max: yr?.max ?? null,

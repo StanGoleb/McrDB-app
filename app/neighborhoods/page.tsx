@@ -193,7 +193,7 @@ export default function NeighborhoodsIndex() {
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
-            {facet.map((f) => (
+            {[...facet].sort((a, b) => a.family.localeCompare(b.family, 'en', { numeric: true })).map((f) => (
               <DropdownMenuCheckboxItem
                 key={f.family}
                 checked={families.includes(f.family)}
@@ -202,7 +202,8 @@ export default function NeighborhoodsIndex() {
                   setPageIndex(0)
                 }}
               >
-                {f.family} <span className="ml-1 text-muted-foreground">({f.types.toLocaleString()})</span>
+                {f.family === 'missing' ? 'mcr-?' : f.family}{' '}
+                <span className="ml-1 text-muted-foreground">({f.types.toLocaleString()})</span>
               </DropdownMenuCheckboxItem>
             ))}
           </DropdownMenuContent>
@@ -258,9 +259,10 @@ export default function NeighborhoodsIndex() {
                       {Object.entries(t.families).sort((a, b) => b[1] - a[1]).map(([f, n]) => (
                         <span
                           key={f}
-                          className={`rounded border px-1.5 py-0.5 text-[11px] ${t.n_families > 1 ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'text-muted-foreground'}`}
+                          className={`rounded border px-1.5 py-0.5 text-[11px] ${t.n_families > 1 && f !== 'missing' ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'text-muted-foreground'}`}
+                          title={f === 'missing' ? 'The source gave no mcr family for these genes' : undefined}
                         >
-                          {f}{n > 1 ? ` ×${n}` : ''}
+                          {f === 'missing' ? 'mcr-?' : f}{n > 1 ? ` ×${n}` : ''}
                         </span>
                       ))}
                     </span>

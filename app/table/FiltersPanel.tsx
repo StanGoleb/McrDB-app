@@ -1,7 +1,7 @@
 "use client"
 
 import { DEFAULT_PIDENT_MIN, DEFAULT_QCOV_MIN } from '@/lib/constants'
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { ChevronDown } from 'lucide-react'
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
@@ -43,6 +43,25 @@ type Props = {
   initialQcovMin?: number
   onApplyAction?: (filters: FiltersPayload) => void
 }
+/**
+ * One value of a faceted filter, with how many records carry it.
+ *
+ * The count obeys every other filter that is on, so it says what picking this
+ * value would return rather than what it holds in the whole database: with
+ * Poland ticked, Escherichia reads its Polish total. The server leaves each
+ * facet's own filter out of its count, so a list can always be widened.
+ */
+type Facet = { value: string; count: number }
+
+/** Value and count, as the option label. */
+function FacetLabel({ f }: { f: Facet }) {
+  return (
+    <span className="text-sm">
+      {f.value} <span className="text-xs text-muted-foreground tabular-nums">({f.count.toLocaleString()})</span>
+    </span>
+  )
+}
+
 // The four states a record's source annotation can be in, most complete first.
 const ANNOTATION_OPTIONS = [
   { value: 'named', label: 'Named subfamily', example: 'mcr-1.1', hint: 'The source names both the family and the subfamily.' },
@@ -59,18 +78,18 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
   const [hosts, setHosts] = useState<string[]>([])
   const [hostsFailed, setHostsFailed] = useState(false)
   const [selectedHosts, setSelectedHosts] = useState<string[]>(initialHosts ?? [])
-  const [hostGroups, setHostGroups] = useState<string[]>([])
+  const [hostGroups, setHostGroups] = useState<Facet[]>([])
   const [selectedHostGroups, setSelectedHostGroups] = useState<string[]>(initialHostGroups ?? [])
-  const [environments, setEnvironments] = useState<string[]>([])
-  const [genera, setGenera] = useState<string[]>([])
+  const [environments, setEnvironments] = useState<Facet[]>([])
+  const [genera, setGenera] = useState<Facet[]>([])
   const [selectedGenera, setSelectedGenera] = useState<string[]>([])
-  const [speciesList, setSpeciesList] = useState<string[]>([])
+  const [speciesList, setSpeciesList] = useState<Facet[]>([])
   const [selectedSpecies, setSelectedSpecies] = useState<string[]>([])
-  const [countries, setCountries] = useState<string[]>([])
+  const [countries, setCountries] = useState<Facet[]>([])
   const [selectedCountries, setSelectedCountries] = useState<string[]>([])
-  const [locations, setLocations] = useState<string[]>([])
+  const [locations, setLocations] = useState<Facet[]>([])
   const [selectedLocations, setSelectedLocations] = useState<string[]>([])
-  const [replicons, setReplicons] = useState<string[]>([])
+  const [replicons, setReplicons] = useState<Facet[]>([])
   const [selectedReplicons, setSelectedReplicons] = useState<string[]>([])
   // Location and replicon are useful but niche; keeping them folded away stops
   // the panel from turning into a wall of controls.
@@ -90,16 +109,42 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
   const [similarityEnabled, setSimilarityEnabled] = useState<boolean>(initialSimilarityEnabled)
   const router = useRouter()
 
-  // load facet values (host groups, environments, year range)
+  // Facet values, counted under everything else that is currently filtered, so
+  // the numbers move as the reader narrows down. Refetched on every change of
+  // the filters; the request is milliseconds and is aborted if another lands
+  // first, so the panel cannot be left showing counts from a stale selection.
+  const facetQuery = useMemo(() => {
+    const p = new URLSearchParams()
+    const add = (key: string, values: string[]) => { if (values.length) p.set(key, values.join(',')) }
+    add('family', selectedFamilies)
+    add('subfamily', selectedSubfamilies)
+    add('host', selectedHosts)
+    add('host_group', selectedHostGroups)
+    add('environment', selectedEnvironments)
+    add('genus', selectedGenera)
+    add('species', selectedSpecies)
+    add('country', selectedCountries)
+    add('location', selectedLocations)
+    add('replicon', selectedReplicons)
+    add('annotation', annotation)
+    if (yearMin != null) p.set('year_min', String(yearMin))
+    if (yearMax != null) p.set('year_max', String(yearMax))
+    if (pidentMin > 0) p.set('pident_min', String(pidentMin))
+    if (qcovMin > 0) p.set('qcov_min', String(qcovMin))
+    if (!annotatedOnly) p.set('annotatedOnly', 'false')
+    return p.toString()
+  }, [selectedFamilies, selectedSubfamilies, selectedHosts, selectedHostGroups, selectedEnvironments,
+      selectedGenera, selectedSpecies, selectedCountries, selectedLocations, selectedReplicons,
+      annotation, yearMin, yearMax, pidentMin, qcovMin, annotatedOnly])
+
   useEffect(() => {
-    let mounted = true
-    fetch('/api/metadata/facets', { cache: 'no-store' })
+    const controller = new AbortController()
+    fetch(`/api/metadata/facets?${facetQuery}`, { cache: 'no-store', signal: controller.signal })
       .then(r => { if (!r.ok) throw new Error(`facets ${r.status}`); return r.json() })
       .then((d: any) => {
-        if (!mounted) return
-        setHostGroups(Array.isArray(d?.host_groups) ? d.host_groups.map((x: any) => x.value) : [])
-        setEnvironments(Array.isArray(d?.environments) ? d.environments.map((x: any) => x.value) : [])
-        const vals = (k: string) => (Array.isArray(d?.[k]) ? d[k].map((x: any) => x.value) : [])
+        const vals = (k: string): Facet[] => (Array.isArray(d?.[k]) ? d[k] : [])
+        setHostGroups(vals('host_groups'))
+        setEnvironments(vals('environments'))
         setGenera(vals('genera'))
         setSpeciesList(vals('species'))
         setCountries(vals('countries'))
@@ -108,8 +153,8 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
         setYearRange({ min: d?.year_min ?? null, max: d?.year_max ?? null })
       })
       .catch(() => {})
-    return () => { mounted = false }
-  }, [])
+    return () => controller.abort()
+  }, [facetQuery])
 
   useEffect(() => {
     let mounted = true
@@ -359,8 +404,11 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
             className="mt-3 flex items-center gap-2 text-left"
           >
             <Checkbox checked={annotatedOnly} tabIndex={-1} className="pointer-events-none" />
-            <span className="text-sm text-muted-foreground">Match the family on the source annotation only</span>
+            <span className="text-sm text-muted-foreground">Use the NCBI annotation only</span>
           </button>
+          <p className="mt-1 mb-1 text-xs text-muted-foreground">
+            Off also matches records whose family we assigned ourselves, from the closest reference sequence.
+          </p>
 
           <label className="text-sm text-muted-foreground mt-3 mb-1">Annotation status</label>
           <div className="flex flex-col gap-1">
@@ -396,10 +444,13 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
                 placeholder="Find a genus"
                 className="border-input mb-2 w-full rounded-md border px-2 py-1 text-sm"
               />
-              {genera.filter((g) => g.toLowerCase().includes(genusQuery.toLowerCase())).map((g) => (
-                <label key={g} className="flex items-center gap-2 py-1">
-                  <Checkbox checked={selectedGenera.includes(g)} onCheckedChange={(v: any) => toggle(selectedGenera, setSelectedGenera, g, Boolean(v))} />
-                  <span className="text-sm italic">{g}</span>
+              {genera.filter((g) => g.value.toLowerCase().includes(genusQuery.toLowerCase())).map((g) => (
+                <label key={g.value} className="flex items-center gap-2 py-1">
+                  <Checkbox checked={selectedGenera.includes(g.value)} onCheckedChange={(v: any) => toggle(selectedGenera, setSelectedGenera, g.value, Boolean(v))} />
+                  <span className="text-sm">
+                    <span className="italic">{g.value}</span>{' '}
+                    <span className="text-xs text-muted-foreground tabular-nums">({g.count.toLocaleString()})</span>
+                  </span>
                 </label>
               ))}
             </PopoverContent>
@@ -420,10 +471,10 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
                 placeholder="Find a country"
                 className="border-input mb-2 w-full rounded-md border px-2 py-1 text-sm"
               />
-              {countries.filter((c) => c.toLowerCase().includes(countryQuery.toLowerCase())).map((c) => (
-                <label key={c} className="flex items-center gap-2 py-1">
-                  <Checkbox checked={selectedCountries.includes(c)} onCheckedChange={(v: any) => toggle(selectedCountries, setSelectedCountries, c, Boolean(v))} />
-                  <span className="text-sm">{c}</span>
+              {countries.filter((c) => c.value.toLowerCase().includes(countryQuery.toLowerCase())).map((c) => (
+                <label key={c.value} className="flex items-center gap-2 py-1">
+                  <Checkbox checked={selectedCountries.includes(c.value)} onCheckedChange={(v: any) => toggle(selectedCountries, setSelectedCountries, c.value, Boolean(v))} />
+                  <FacetLabel f={c} />
                 </label>
               ))}
             </PopoverContent>
@@ -455,10 +506,13 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
                     placeholder="Find a species"
                     className="border-input mb-2 w-full rounded-md border px-2 py-1 text-sm"
                   />
-                  {speciesList.filter((s) => s.toLowerCase().includes(speciesQuery.toLowerCase())).map((s) => (
-                    <label key={s} className="flex items-center gap-2 py-1">
-                      <Checkbox checked={selectedSpecies.includes(s)} onCheckedChange={(v: any) => toggle(selectedSpecies, setSelectedSpecies, s, Boolean(v))} />
-                      <span className="text-sm italic">{s}</span>
+                  {speciesList.filter((s) => s.value.toLowerCase().includes(speciesQuery.toLowerCase())).map((s) => (
+                    <label key={s.value} className="flex items-center gap-2 py-1">
+                      <Checkbox checked={selectedSpecies.includes(s.value)} onCheckedChange={(v: any) => toggle(selectedSpecies, setSelectedSpecies, s.value, Boolean(v))} />
+                      <span className="text-sm">
+                        <span className="italic">{s.value}</span>{' '}
+                        <span className="text-xs text-muted-foreground tabular-nums">({s.count.toLocaleString()})</span>
+                      </span>
                     </label>
                   ))}
                 </PopoverContent>
@@ -467,9 +521,9 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
               <label className="text-sm text-muted-foreground mt-3 mb-1">Location</label>
               <div className="flex flex-col gap-1">
                 {locations.map((l) => (
-                  <label key={l} className="flex items-center gap-2">
-                    <Checkbox checked={selectedLocations.includes(l)} onCheckedChange={(v: any) => toggle(selectedLocations, setSelectedLocations, l, Boolean(v))} />
-                    <span className="text-sm">{l}</span>
+                  <label key={l.value} className="flex items-center gap-2">
+                    <Checkbox checked={selectedLocations.includes(l.value)} onCheckedChange={(v: any) => toggle(selectedLocations, setSelectedLocations, l.value, Boolean(v))} />
+                    <FacetLabel f={l} />
                   </label>
                 ))}
               </div>
@@ -484,9 +538,9 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
                 </PopoverTrigger>
                 <PopoverContent className="rounded border bg-background p-2 max-h-64 overflow-auto w-56">
                   {replicons.map((r) => (
-                    <label key={r} className="flex items-center gap-2 py-1">
-                      <Checkbox checked={selectedReplicons.includes(r)} onCheckedChange={(v: any) => toggle(selectedReplicons, setSelectedReplicons, r, Boolean(v))} />
-                      <span className="text-sm">{r}</span>
+                    <label key={r.value} className="flex items-center gap-2 py-1">
+                      <Checkbox checked={selectedReplicons.includes(r.value)} onCheckedChange={(v: any) => toggle(selectedReplicons, setSelectedReplicons, r.value, Boolean(v))} />
+                      <FacetLabel f={r} />
                     </label>
                   ))}
                 </PopoverContent>
@@ -506,9 +560,9 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
             </PopoverTrigger>
             <PopoverContent className="rounded border bg-background p-2 max-h-56 overflow-auto w-56">
               {hostGroups.map((g) => (
-                <label key={g} className="flex items-center gap-2 py-1">
-                  <Checkbox checked={selectedHostGroups.includes(g)} onCheckedChange={(v: any) => toggle(selectedHostGroups, setSelectedHostGroups, g, Boolean(v))} />
-                  <span className="text-sm">{g}</span>
+                <label key={g.value} className="flex items-center gap-2 py-1">
+                  <Checkbox checked={selectedHostGroups.includes(g.value)} onCheckedChange={(v: any) => toggle(selectedHostGroups, setSelectedHostGroups, g.value, Boolean(v))} />
+                  <FacetLabel f={g} />
                 </label>
               ))}
             </PopoverContent>
@@ -524,9 +578,9 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
             </PopoverTrigger>
             <PopoverContent className="rounded border bg-background p-2 max-h-56 overflow-auto w-72">
               {environments.map((e) => (
-                <label key={e} className="flex items-center gap-2 py-1">
-                  <Checkbox checked={selectedEnvironments.includes(e)} onCheckedChange={(v: any) => toggle(selectedEnvironments, setSelectedEnvironments, e, Boolean(v))} />
-                  <span className="text-sm">{e}</span>
+                <label key={e.value} className="flex items-center gap-2 py-1">
+                  <Checkbox checked={selectedEnvironments.includes(e.value)} onCheckedChange={(v: any) => toggle(selectedEnvironments, setSelectedEnvironments, e.value, Boolean(v))} />
+                  <FacetLabel f={e} />
                 </label>
               ))}
             </PopoverContent>

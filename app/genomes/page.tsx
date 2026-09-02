@@ -237,7 +237,7 @@ export default function GenomesPage() {
             Clear
           </button>
         )}
-        <span className="ml-auto text-xs text-muted-foreground tabular-nums">{total.toLocaleString()} genomes</span>
+        <span className="ml-auto text-xs text-muted-foreground tabular-nums">{total.toLocaleString()} assembly records</span>
       </div>
 
       <div className="bg-card rounded border border-primary/20 p-3 overflow-x-auto">

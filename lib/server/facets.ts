@@ -29,12 +29,22 @@ const BARE = `SUBSTR(${NUC_CORE}, 1, CASE WHEN INSTR(${NUC_CORE}, '.') > 0 THEN 
 /** Matches contigs.nuc_core whichever spelling the row uses. */
 const MATCHES_CONTIG = `c.nuc_core IN (${BARE}, ${VERSIONLESS})`
 
-export function buildFacetWhere(url: URL): { where: string[]; params: any[] } {
+/**
+ * `skip` leaves one filter out of the clause.
+ *
+ * A facet count is read while its own filter is on screen, and a count that
+ * obeyed that filter would show the selected value's own total and zero for
+ * every other value, so the list could never be widened. Leaving that one
+ * parameter out is what lets a reader see "Salmonella (312)" while Escherichia
+ * is ticked. Every other filter still applies, which is the point: the number
+ * beside a value is what picking it would actually return.
+ */
+export function buildFacetWhere(url: URL, skip?: string): { where: string[]; params: any[] } {
   const where: string[] = []
   const params: unknown[] = []
 
   const list = (param: string) =>
-    (url.searchParams.get(param) || '').split(',').map((s) => s.trim()).filter(Boolean)
+    param === skip ? [] : (url.searchParams.get(param) || '').split(',').map((s) => s.trim()).filter(Boolean)
 
   const addIn = (param: string, col: string) => {
     const vals = list(param)
@@ -81,8 +91,8 @@ export function buildFacetWhere(url: URL): { where: string[]; params: any[] } {
     if (parts.length) where.push(`(${parts.join(' OR ')})`)
   }
 
-  const ymin = Number(url.searchParams.get('year_min') || '')
-  const ymax = Number(url.searchParams.get('year_max') || '')
+  const ymin = skip === 'year' ? NaN : Number(url.searchParams.get('year_min') || '')
+  const ymax = skip === 'year' ? NaN : Number(url.searchParams.get('year_max') || '')
   if (Number.isFinite(ymin) && ymin > 0) { where.push('mcrdb_collection_year >= ?'); params.push(ymin) }
   if (Number.isFinite(ymax) && ymax > 0) { where.push('mcrdb_collection_year <= ?'); params.push(ymax) }
 
@@ -105,4 +115,45 @@ export function buildThresholdWhere(url: URL): { where: string[]; params: any[] 
   if (Number.isFinite(pidentMin) && pidentMin > 0) { where.push('mcrdb_closest_pident >= ?'); params.push(pidentMin) }
   if (Number.isFinite(qcovMin) && qcovMin > 0) { where.push('mcrdb_closest_qcov >= ?'); params.push(qcovMin) }
   return { where, params }
+}
+
+// --- lineage and host, shared with the listing ------------------------------
+//
+// These lived in the listing route while only the listing needed them. The
+// facet counts need exactly the same predicates, for the same reason the facet
+// clause is shared: a count that filtered differently from the table would
+// promise a number of rows the table then did not show.
+
+function buildValueClause(column: string, values: string[]) {
+  if (values.length === 1) return { sql: `${column} = ?`, params: [values[0]] }
+  if (values.length > 1) {
+    return { sql: `${column} IN (${values.map(() => '?').join(',')})`, params: values.slice() }
+  }
+  return { sql: '', params: [] as any[] }
+}
+
+/** Family and subfamily, read from either the source annotation or our own call. */
+export function buildLineageWhere(
+  prefix: 'src_mcr' | 'mcrdb_closest',
+  families: string[],
+  subfamilies: string[],
+) {
+  const clauses: string[] = []
+  const params: unknown[] = []
+  for (const [column, values] of [[`${prefix}_family`, families], [`${prefix}_subfamily`, subfamilies]] as const) {
+    const clause = buildValueClause(column, values as string[])
+    if (clause.sql) { clauses.push(clause.sql); params.push(...clause.params) }
+  }
+  return { sql: clauses.length ? clauses.join(' AND ') : '1=1', params }
+}
+
+/** Host, from the curated common name rather than the raw src_host string. */
+export function buildHostWhere(hosts: string[]) {
+  const clause = buildValueClause('mcrdb_host_common', hosts)
+  return { sql: clause.sql || '1=1', params: clause.params }
+}
+
+/** Comma-separated query parameter as a list of values. */
+export function listParam(url: URL, param: string): string[] {
+  return (url.searchParams.get(param) || '').split(',').map((s) => s.trim()).filter(Boolean)
 }

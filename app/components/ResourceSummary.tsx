@@ -77,13 +77,15 @@ export default function ResourceSummary() {
           <Tile value={fmt(genomes.mcrContigs)} label="contigs carrying mcr" href="/genomes" />
           <Tile value={fmt(genomes.neighbourhoodGenes)} label="neighbouring genes" />
           <Tile value={fmt(genomes.groups)} label="neighbourhood groups" href="/neighborhoods" />
-          <Tile value={fmt(genomes.assemblies)} label="source assemblies" />
+          <Tile value={fmt(genomes.assemblies)} label="assemblies cited" />
         </Group>
       </div>
 
       <p className="mt-4 text-sm text-muted-foreground">
-        Behind those numbers are {fmt(genomes.annotations)} annotation calls across resistance genes, metal-resistance genes,
-        mobile elements and replicon types, and {fmt(genomes.islands)} predicted genomic islands.{' '}
+        On those contigs sit {fmt(genomes.argCalls)} acquired resistance genes and {fmt(genomes.metalCalls)} metal-resistance
+        genes, and {fmt(genomes.islands)} genomic islands predicted across {fmt(genomes.islandContigs)} chromosomal contigs.
+        The {fmt(genomes.assemblies)} assemblies the records cite were downloaded as {fmt(genomes.assemblyRows)} assembly
+        records, because NCBI keeps many of these genomes under both a GenBank and a RefSeq accession.{' '}
         <Link href="/docs" className="text-primary underline-offset-4 hover:underline">
           How the data was built
         </Link>{' '}
