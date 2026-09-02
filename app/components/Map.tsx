@@ -183,7 +183,18 @@ export default function WorldMap({ counts, breakdown = {}, breakdownBy = 'family
   return (
     <div className="w-full h-full max-w-5xl mx-auto">
       <MapContainer center={[5, 20]} zoom={2} minZoom={2} maxZoom={8} style={{ height: '100%', width: '100%' }} preferCanvas>
-        <TileLayer url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png" noWrap />
+        {/*
+          OpenStreetMap rather than a keyed provider. CartoDB's basemaps, which
+          this used, began requiring an API key and now serve a tile with
+          "API KEY REQUIRED" drawn across it, so the map broke without anything
+          here changing. A basemap with no credential cannot be withdrawn that
+          way. Attribution is required by the OSM licence and is not optional.
+        */}
+        <TileLayer
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          noWrap
+        />
         <GeoJSON ref={geoJsonRef} data={countries} style={style} onEachFeature={onEachFeature} />
         {points && year != null && <TimelineDots points={points} year={year} />}
       </MapContainer>
