@@ -37,7 +37,7 @@ export function Hint({
       <TooltipTrigger
         aria-label="What this means"
         className={cn(
-          "flex size-4 shrink-0 cursor-help items-center justify-center rounded-full border border-border text-[10px] leading-none font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary focus-visible:border-primary focus-visible:text-primary focus-visible:outline-none",
+          "flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border text-[10px] leading-none font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary focus-visible:border-primary focus-visible:text-primary focus-visible:outline-none",
           className,
         )}
       >

@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import Link from 'next/link'
+import { Hint } from '@/components/ui/hint'
 import { ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -216,6 +217,12 @@ export default function NeighborhoodsIndex() {
           <input type="checkbox" className="accent-primary size-3.5" checked={multiVariantOnly} onChange={(e) => { setMultiVariantOnly(e.target.checked); setPageIndex(0) }} />
           multi-variant groups only
         </label>
+        <Hint>
+          A group holds contigs whose gene neighbourhoods are similar enough to be the same context, not identical.
+          Within it, each distinct set of surrounding genes is one arrangement, so a multi-variant group is one where
+          the context recurs but its details differ: usually a conserved core with a different insertion sequence
+          beside it. Those are the informative ones, and the only ones worth a comparison drawing.
+        </Hint>
         {anyFilter && (
           <button
             type="button"
@@ -235,8 +242,21 @@ export default function NeighborhoodsIndex() {
               <SortableHead label="group" sortKey="group_id" sortBy={sortBy} sortDir={sortDir} onSort={toggleSort} />
               <SortableHead label="contigs" sortKey="contigs" sortBy={sortBy} sortDir={sortDir} onSort={toggleSort} />
               <SortableHead label="arrangements" sortKey="variants" sortBy={sortBy} sortDir={sortDir} onSort={toggleSort} />
-              <TableHead>mcr families</TableHead>
-              <TableHead>flanking genes</TableHead>
+              <TableHead>
+                <span className="flex items-center gap-1.5">
+                  mcr families
+                  <Hint>
+                    Which mcr families the contigs in this group carry. Amber marks a group carrying more than one
+                    named family: the same gene neighbourhood around different mcr genes.
+                  </Hint>
+                </span>
+              </TableHead>
+              <TableHead>
+                <span className="flex items-center gap-1.5">
+                  flanking genes
+                  <Hint>The genes seen most often around the mcr gene in this group, commonest first.</Hint>
+                </span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -267,8 +287,21 @@ export default function NeighborhoodsIndex() {
                       ))}
                     </span>
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
-                    {t.top_products || <span className="italic">no annotated flanks</span>}
+                  <TableCell>
+                    {t.top_products ? (
+                      <span className="flex flex-wrap gap-1">
+                        {t.top_products.split('|').map((product) => product.trim()).filter(Boolean).map((product, i) => (
+                          <span
+                            key={`${product}-${i}`}
+                            className="rounded border bg-muted/40 px-1.5 py-0.5 text-[11px] text-muted-foreground"
+                          >
+                            {product}
+                          </span>
+                        ))}
+                      </span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground italic">no annotated flanks</span>
+                    )}
                   </TableCell>
                 </TableRow>
               ))

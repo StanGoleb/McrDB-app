@@ -417,7 +417,8 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
           <div className="mt-3 mb-1 flex items-center gap-1.5">
             <label className="text-sm text-muted-foreground">Annotation status</label>
             <Hint href="/docs">
-              How completely the depositor named the gene. Nothing ticked shows every record.
+              How completely the depositor named the gene: fully named, family known but subfamily not, called mcr with
+              no family, or never called mcr at all. Nothing ticked shows every record.
             </Hint>
           </div>
           <div className="flex flex-col gap-1">
@@ -430,7 +431,6 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
                 <span className="text-sm leading-tight">
                   {o.label} <span className="font-mono text-xs text-muted-foreground">{o.example}</span>
                 </span>
-                <Hint className="mt-0.5">{o.hint}</Hint>
               </label>
             ))}
           </div>
@@ -597,10 +597,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
         </div>
 
         <div className="flex flex-col w-full">
-          <div className="mb-1 flex items-center gap-1.5">
-            <label className="text-sm text-muted-foreground">Collection year</label>
-            <Hint>Records with no collection year are excluded once a year is set.</Hint>
-          </div>
+          <label className="text-sm text-muted-foreground mb-1">Collection year</label>
           <div className="flex items-center gap-2">
             <input
               type="number"
@@ -629,14 +626,21 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
         </div>
 
         <div className="flex flex-col w-full">
-          <button
-            type="button"
-            onClick={enableSimilarity}
-            className="flex items-center gap-2 text-left"
-          >
-            <Checkbox checked={similarityEnabled} tabIndex={-1} className="pointer-events-none" />
-            <span className="text-sm text-foreground">Enable similarity filters on closest ref (pident / qcov)</span>
-          </button>
+          <div className="flex items-center">
+            <button
+              type="button"
+              onClick={enableSimilarity}
+              className="flex items-center gap-2 text-left"
+            >
+              <Checkbox checked={similarityEnabled} tabIndex={-1} className="pointer-events-none" />
+              <span className="text-sm text-foreground">Enable similarity filters on closest ref (pident / qcov)</span>
+            </button>
+            <Hint className="ml-1.5">
+              Every record carries how closely it matches its nearest mcr reference: pident is the percentage of
+              identical amino acids, qcov how much of the reference the match covers. Filtering on them narrows to
+              well-supported assignments, so turning this on also turns off &ldquo;use the NCBI annotation only&rdquo;.
+            </Hint>
+          </div>
           <div className={`${similarityEnabled ? '' : 'opacity-60 pointer-events-none'} mt-2`}>
             <label className="text-sm text-muted-foreground mb-1">Pident min</label>
             <Slider min={0} max={100} step={0.1} value={pidentMin} onValueChange={(v: any) => setPidentMin(Array.isArray(v) ? v[0] : v)} />
