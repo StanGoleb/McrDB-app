@@ -247,16 +247,8 @@ export default function ProteinDetailsPage() {
             </Section>
 
             <div className="grid gap-4 md:grid-cols-2">
-              <SequenceBlock
-                label="Protein sequence"
-                sequence={protein.src_protein_sequence}
-                accession={protein.src_protein_accession ? String(protein.src_protein_accession) : undefined}
-              />
-              <SequenceBlock
-                label="Query sequence"
-                sequence={protein.mcrdb_query_sequence}
-                accession={protein.mcrdb_id ? String(protein.mcrdb_id) : undefined}
-              />
+              <SequenceBlock label="Protein sequence" sequence={protein.src_protein_sequence} />
+              <SequenceBlock label="Query sequence" sequence={protein.mcrdb_query_sequence} />
             </div>
 
             <div className="rounded border border-border p-4">
