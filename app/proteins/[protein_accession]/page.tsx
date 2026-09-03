@@ -5,6 +5,44 @@ import { ExternalLink } from '@/components/ui/external-link'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import BackLink from '@/app/components/BackLink'
+import { SequenceBlock } from '@/components/ui/sequence-block'
+
+// NCBI keeps each accession class under its own path.
+const ncbi = {
+  protein: (acc: string) => `https://www.ncbi.nlm.nih.gov/protein/${encodeURIComponent(acc)}`,
+  nuccore: (acc: string) => `https://www.ncbi.nlm.nih.gov/nuccore/${encodeURIComponent(acc)}`,
+  // The Identical Protein Group is the page that explains why one accession
+  // stands for thousands of records, so it is the right destination for the
+  // count rather than the protein page.
+  ipg: (acc: string) => `https://www.ncbi.nlm.nih.gov/ipg/?term=${encodeURIComponent(acc)}`,
+}
+
+/**
+ * One labelled value.
+ *
+ * Fields were laid out as a single grid of equal boxes three columns wide, so
+ * where a pair landed relative to the column count decided whether it read as a
+ * pair: closest pident and closest qcov, which are one measurement in two
+ * numbers, could be split across rows. They are grouped into sections instead,
+ * and each section sets its own width.
+ */
+function Field({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
+  return (
+    <div className={`rounded border border-border p-3 ${wide ? 'sm:col-span-2 lg:col-span-4' : ''}`}>
+      <div className="text-xs tracking-wide text-muted-foreground uppercase">{label}</div>
+      <div className="mt-0.5 font-medium wrap-break-word">{children}</div>
+    </div>
+  )
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <h2 className="mb-2 text-sm font-semibold text-foreground">{title}</h2>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{children}</div>
+    </div>
+  )
+}
 
 type ProteinRow = Record<string, any>
 type GenomeRow = {
@@ -23,13 +61,6 @@ function readParam(value: string | string[] | undefined) {
 function formatValue(value: any) {
   if (value === null || value === undefined || value === '') return '-'
   return String(value)
-}
-
-function renderSequence(value: any) {
-  const text = formatValue(value)
-  if (text === '-') return text
-  if (text.length <= 120) return text
-  return `${text.slice(0, 120)}…`
 }
 
 export default function ProteinDetailsPage() {
@@ -111,38 +142,6 @@ export default function ProteinDetailsPage() {
     return () => controller.abort()
   }, [assemblyAcc])
 
-  const summaryFields = protein
-    ? [
-        ['MCRDB ID', protein.mcrdb_id],
-        ['MCR family', protein.src_mcr_family],
-        ['MCR subfamily', protein.src_mcr_subfamily],
-        ['Closest family', protein.mcrdb_closest_family],
-        ['Closest subfamily', protein.mcrdb_closest_subfamily],
-        ['Closest pident', protein.mcrdb_closest_pident],
-        ['Closest qcov', protein.mcrdb_closest_qcov],
-        ['Environment', protein.mcrdb_environment],
-        ['Host', protein.mcrdb_host_common],
-        ['Host (species)', protein.mcrdb_host_scientific],
-        ['Collection year', protein.mcrdb_collection_year],
-        ['Collection date', protein.mcrdb_collection_date_iso],
-        ['Organism', protein.src_organism],
-        ['Strain', protein.src_strain],
-        ['Country', protein.src_country],
-        ['Isolation source', protein.src_isolation_source],
-        ['Source protein accession', protein.src_protein_accession],
-        // A RefSeq WP_ accession names a protein, not a locus, so the same one
-        // can sit on thousands of genomes. Say so rather than showing one of
-        // them as though it were the only one.
-        ...(Number(protein.mcrdb_records_with_this_accession) > 1
-          ? [['Records sharing this accession',
-              `${Number(protein.mcrdb_records_with_this_accession).toLocaleString('en-US')}, one per genome carrying an identical protein`] as [string, string]]
-          : []),
-        ['Nucleotide accession', protein.src_nucleotide_accession],
-        ['Assembly accession', protein.src_assembly_accession],
-        ['Raw host (NCBI)', protein.src_host],
-      ]
-    : []
-
   return (
     <main className="w-full mx-auto px-4 py-4 space-y-4">
       <div className="flex items-start justify-between gap-4">
@@ -152,12 +151,7 @@ export default function ProteinDetailsPage() {
             Protein <span className="font-mono">{proteinAcc || 'unknown'}</span>
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <BackLink fallbackHref="/table" fallbackLabel="Back to table" />
-          <Link href="/genomes" className="px-3 py-2 rounded bg-secondary text-secondary-foreground hover:bg-secondary/80 border border-secondary/40 transition-colors text-sm">
-            Genomes
-          </Link>
-        </div>
+        <BackLink fallbackHref="/table" fallbackLabel="Back to table" />
       </div>
 
       {error && (
@@ -171,30 +165,98 @@ export default function ProteinDetailsPage() {
           <div className="text-sm text-muted-foreground">Loading protein details…</div>
         ) : protein ? (
           <>
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {summaryFields.map(([label, value]) => (
-                <div key={label} className="rounded border border-border p-3">
-                  <div className="text-xs uppercase tracking-wide text-muted-foreground">{label}</div>
-                  {label === 'Assembly accession' && formatValue(value) !== '-' ? (
-                    <Link className="font-mono text-primary underline-offset-4 hover:underline break-all" href={`/genomes/${encodeURIComponent(String(value))}`}>
-                      {String(value)}
-                    </Link>
-                  ) : (
-                    <div className="font-medium wrap-break-word">{formatValue(value)}</div>
-                  )}
-                </div>
-              ))}
-            </div>
+            <Section title="The gene">
+              <Field label="MCRDB ID">{formatValue(protein.mcrdb_id)}</Field>
+              <Field label="Family">{formatValue(protein.src_mcr_family)}</Field>
+              <Field label="Subfamily">{formatValue(protein.src_mcr_subfamily)}</Field>
+              <Field label="Product name">{formatValue(protein.src_product_name)}</Field>
+            </Section>
+
+            <Section title="Our closest-reference call">
+              <Field label="Closest family">{formatValue(protein.mcrdb_closest_family)}</Field>
+              <Field label="Closest subfamily">{formatValue(protein.mcrdb_closest_subfamily)}</Field>
+              <Field label="Identity">
+                {protein.mcrdb_closest_pident == null ? '-' : `${protein.mcrdb_closest_pident}%`}
+              </Field>
+              <Field label="Query coverage">
+                {protein.mcrdb_closest_qcov == null ? '-' : `${protein.mcrdb_closest_qcov}%`}
+              </Field>
+            </Section>
+
+            <Section title="Where it came from">
+              <Field label="Organism">
+                <span className="italic">{formatValue(protein.src_organism)}</span>
+              </Field>
+              <Field label="Strain">{formatValue(protein.src_strain)}</Field>
+              <Field label="Country">{formatValue(protein.src_country)}</Field>
+              <Field label="Collection year">{formatValue(protein.mcrdb_collection_year)}</Field>
+              <Field label="Host">{formatValue(protein.mcrdb_host_common)}</Field>
+              <Field label="Host (species)">{formatValue(protein.mcrdb_host_scientific)}</Field>
+              <Field label="Environment">{formatValue(protein.mcrdb_environment)}</Field>
+              <Field label="Collection date">{formatValue(protein.mcrdb_collection_date_iso)}</Field>
+              <Field label="Isolation source" wide>{formatValue(protein.src_isolation_source)}</Field>
+              <Field label="Raw host, as NCBI records it" wide>{formatValue(protein.src_host)}</Field>
+            </Section>
+
+            <Section title="Accessions">
+              <Field label="Protein">
+                {formatValue(protein.src_protein_accession) === '-' ? '-' : (
+                  <ExternalLink className="font-mono break-all" href={ncbi.protein(String(protein.src_protein_accession))}>
+                    {String(protein.src_protein_accession)}
+                  </ExternalLink>
+                )}
+              </Field>
+              <Field label="Nucleotide">
+                {formatValue(protein.src_nucleotide_accession) === '-' ? '-' : (
+                  <ExternalLink className="font-mono break-all" href={ncbi.nuccore(String(protein.src_nucleotide_accession))}>
+                    {String(protein.src_nucleotide_accession)}
+                  </ExternalLink>
+                )}
+              </Field>
+              <Field label="Assembly">
+                {formatValue(protein.src_assembly_accession) === '-' ? '-' : (
+                  <Link className="font-mono text-primary underline-offset-4 hover:underline break-all" href={`/genomes/${encodeURIComponent(String(protein.src_assembly_accession))}`}>
+                    {String(protein.src_assembly_accession)}
+                  </Link>
+                )}
+              </Field>
+              {/* A RefSeq WP_ accession names a protein, not a locus, so the same
+                  one can sit on thousands of genomes. Say how many, and give both
+                  ways of going to look at them: our own records, and the NCBI
+                  group that explains why there are so many. */}
+              {Number(protein.mcrdb_records_with_this_accession) > 1 ? (
+                <Field label="Records sharing it" wide>
+                  <span className="tabular-nums">
+                    {Number(protein.mcrdb_records_with_this_accession).toLocaleString('en-US')}
+                  </span>{' '}
+                  <span className="font-normal text-muted-foreground">
+                    records carry this identical protein, one per genome.
+                  </span>{' '}
+                  <Link
+                    className="font-normal text-primary underline-offset-4 hover:underline"
+                    href={`/table?accession=${encodeURIComponent(String(protein.src_protein_accession))}`}
+                  >
+                    Show them in the table
+                  </Link>
+                  <span className="font-normal text-muted-foreground"> · </span>
+                  <ExternalLink className="font-normal" href={ncbi.ipg(String(protein.src_protein_accession))}>
+                    Identical Protein Group at NCBI
+                  </ExternalLink>
+                </Field>
+              ) : null}
+            </Section>
 
             <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded border border-border p-4">
-                <div className="text-xs uppercase tracking-wide text-muted-foreground mb-3">Protein sequence</div>
-                <div className="font-mono text-xs leading-5 break-all whitespace-pre-wrap">{renderSequence(protein.src_protein_sequence)}</div>
-              </div>
-              <div className="rounded border border-border p-4">
-                <div className="text-xs uppercase tracking-wide text-muted-foreground mb-3">Query sequence</div>
-                <div className="font-mono text-xs leading-5 break-all whitespace-pre-wrap">{renderSequence(protein.mcrdb_query_sequence)}</div>
-              </div>
+              <SequenceBlock
+                label="Protein sequence"
+                sequence={protein.src_protein_sequence}
+                accession={protein.src_protein_accession ? String(protein.src_protein_accession) : undefined}
+              />
+              <SequenceBlock
+                label="Query sequence"
+                sequence={protein.mcrdb_query_sequence}
+                accession={protein.mcrdb_id ? String(protein.mcrdb_id) : undefined}
+              />
             </div>
 
             <div className="rounded border border-border p-4">

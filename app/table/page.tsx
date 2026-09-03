@@ -111,6 +111,15 @@ export default function TablePage() {
       const h = sp.get('host')
       const col = sp.get('collection')
 
+      // ?accession=WP_… lands here from a protein page, where a RefSeq accession
+      // can stand for thousands of records. Run it as a search rather than as a
+      // filter: the accession is not one of the faceted columns, and a search
+      // already knows how to hold an arbitrary set of records.
+      const acc = sp.get('accession')
+      if (acc) {
+        runSearch([{ field: 'accession', op: 'is', value: acc }], `accession ${acc}`)
+      }
+
       // try to read persisted filters from cookie
       let persisted: any = null
       try {
