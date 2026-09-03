@@ -46,7 +46,7 @@ export default function TablePage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [pageIndex, setPageIndex] = useState(0)
   const [pageSize, setPageSize] = useState(20)
-  const [filters, setFilters] = useState<{ families?: string[]; subfamilies?: string[]; hosts?: string[]; hostGroups?: string[]; environments?: string[]; genera?: string[]; species?: string[]; countries?: string[]; locations?: string[]; replicons?: string[]; yearMin?: number | null; yearMax?: number | null; pidentMin?: number; qcovMin?: number; annotatedOnly?: boolean; annotation?: string[]; similarityEnabled?: boolean }>({ families: [], subfamilies: [], hosts: [], hostGroups: [], environments: [], yearMin: null, yearMax: null, pidentMin: DEFAULT_PIDENT_MIN, qcovMin: DEFAULT_QCOV_MIN, annotatedOnly: true, similarityEnabled: false })
+  const [filters, setFilters] = useState<{ families?: string[]; subfamilies?: string[]; hosts?: string[]; environments?: string[]; genera?: string[]; species?: string[]; countries?: string[]; locations?: string[]; replicons?: string[]; yearMin?: number | null; yearMax?: number | null; pidentMin?: number; qcovMin?: number; annotatedOnly?: boolean; annotation?: string[]; similarityEnabled?: boolean }>({ families: [], subfamilies: [], hosts: [], environments: [], yearMin: null, yearMax: null, pidentMin: DEFAULT_PIDENT_MIN, qcovMin: DEFAULT_QCOV_MIN, annotatedOnly: true, similarityEnabled: false })
   const [selectedColumns, setSelectedColumns] = useState<string[]>([])
   const [sorting, setSorting] = useState<any[]>([])
   const [targetsSnapshot, setTargetsSnapshot] = useState<string[] | null>(null)
@@ -138,11 +138,10 @@ export default function TablePage() {
         const similarity = persisted?.similarityEnabled ?? prev.similarityEnabled ?? false
         // Facet filters (host group / environment / year range) are persisted too
         // but were previously dropped here, so they did not survive a reload.
-        const hostGroups = persisted?.hostGroups ?? prev.hostGroups ?? []
         const environments = persisted?.environments ?? prev.environments ?? []
         const yearMin = persisted?.yearMin ?? prev.yearMin ?? null
         const yearMax = persisted?.yearMax ?? prev.yearMax ?? null
-        const base = { ...prev, families: fams, subfamilies: subs, hosts, hostGroups, environments, yearMin, yearMax, pidentMin: pident, qcovMin: qcov, annotatedOnly: annotated, similarityEnabled: similarity }
+        const base = { ...prev, families: fams, subfamilies: subs, hosts, environments, yearMin, yearMax, pidentMin: pident, qcovMin: qcov, annotatedOnly: annotated, similarityEnabled: similarity }
         // If a collection id is present, show exactly its saved ids. A collection
         // is an explicit set of records, so clear any lineage/host filter that
         // would otherwise route the fetch through the family/subfamily path and
@@ -268,7 +267,6 @@ export default function TablePage() {
     if (f.families?.length) c.push({ field: 'family', op: 'in', value: f.families.join(','), closest: !annotated })
     if (f.subfamilies?.length) c.push({ field: 'subfamily', op: 'in', value: f.subfamilies.join(','), closest: !annotated })
     if (f.hosts?.length) c.push({ field: 'host', op: 'in', value: f.hosts.join(',') })
-    if (f.hostGroups?.length) c.push({ field: 'host_group', value: f.hostGroups.join(',') })
     if (f.environments?.length) c.push({ field: 'environment', value: f.environments.join(',') })
     if (f.countries?.length) c.push({ field: 'country', value: f.countries.join(',') })
     if (f.genera?.length) c.push({ field: 'genus', value: f.genera.join(',') })
@@ -397,11 +395,10 @@ export default function TablePage() {
     setLoadError(null)
     ;(async () => {
       try {
-        // shared facet querystring (host, host_group, environment, year range)
+        // shared facet querystring (host, environment, year range)
         const facetQS = () => {
           const p = new URLSearchParams()
           if (filters.hosts?.length) p.set('host', filters.hosts.join(','))
-          if (filters.hostGroups?.length) p.set('host_group', filters.hostGroups.join(','))
           if (filters.environments?.length) p.set('environment', filters.environments.join(','))
           if (filters.genera?.length) p.set('genus', filters.genera.join(','))
           if (filters.species?.length) p.set('species', filters.species.join(','))
@@ -495,7 +492,6 @@ export default function TablePage() {
         if (filters.families && filters.families.length > 0) params.set('family', filters.families.join(','))
         if (filters.subfamilies && filters.subfamilies.length > 0) params.set('subfamily', filters.subfamilies.join(','))
         if (filters.hosts && filters.hosts.length > 0) params.set('host', filters.hosts.join(','))
-        if (filters.hostGroups && filters.hostGroups.length > 0) params.set('host_group', filters.hostGroups.join(','))
         if (filters.environments && filters.environments.length > 0) params.set('environment', filters.environments.join(','))
         // The facet filters have to be applied here too. This branch used to
         // build its parameters from scratch and omit them, so choosing a family
@@ -812,7 +808,6 @@ export default function TablePage() {
                 initialFamilies={filters.families}
                 initialSubfamilies={filters.subfamilies}
                 initialHosts={filters.hosts}
-                initialHostGroups={filters.hostGroups}
                 initialEnvironments={filters.environments}
                 initialYearMin={filters.yearMin}
                 initialYearMax={filters.yearMax}

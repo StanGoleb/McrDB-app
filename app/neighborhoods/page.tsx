@@ -218,10 +218,8 @@ export default function NeighborhoodsIndex() {
           multi-variant groups only
         </label>
         <Hint>
-          A group holds contigs whose gene neighbourhoods are similar enough to be the same context, not identical.
-          Within it, each distinct set of surrounding genes is one arrangement, so a multi-variant group is one where
-          the context recurs but its details differ: usually a conserved core with a different insertion sequence
-          beside it. Those are the informative ones, and the only ones worth a comparison drawing.
+          Contigs land in a group when their neighbourhoods are similar, not identical. Multi-variant means the same
+          context recurs with differences, usually a different insertion sequence beside a conserved core.
         </Hint>
         {anyFilter && (
           <button
@@ -246,16 +244,15 @@ export default function NeighborhoodsIndex() {
                 <span className="flex items-center gap-1.5">
                   mcr families
                   <Hint>
-                    Which mcr families the contigs in this group carry, and how many contigs carry each.
-                    &ldquo;cross-family&rdquo; marks a group that spans more than one named family, meaning the same
-                    gene neighbourhood was found around different mcr genes.
+                    Which mcr families this group&rsquo;s contigs carry, and how many of each. Cross-family means the
+                    same neighbourhood was found around more than one mcr family.
                   </Hint>
                 </span>
               </TableHead>
               <TableHead>
                 <span className="flex items-center gap-1.5">
                   flanking genes
-                  <Hint>The genes seen most often around the mcr gene in this group, commonest first.</Hint>
+                  <Hint>The genes most often seen around mcr here, commonest first.</Hint>
                 </span>
               </TableHead>
             </TableRow>

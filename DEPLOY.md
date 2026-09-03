@@ -50,7 +50,6 @@ sqlite3 /srv/mcrdb/data/proteins.sqlite "CREATE INDEX IF NOT EXISTS idx_mcrdb_id
   CREATE INDEX IF NOT EXISTS idx_mcrdb_closest_subfamily ON proteins(mcrdb_closest_subfamily);
   CREATE INDEX IF NOT EXISTS idx_mcrdb_closest_pident ON proteins(mcrdb_closest_pident);
   CREATE INDEX IF NOT EXISTS idx_mcrdb_closest_qcov ON proteins(mcrdb_closest_qcov);
-  CREATE INDEX IF NOT EXISTS idx_mcrdb_host_group ON proteins(mcrdb_host_group);
   CREATE INDEX IF NOT EXISTS idx_mcrdb_host_common ON proteins(mcrdb_host_common);
   CREATE INDEX IF NOT EXISTS idx_mcrdb_environment ON proteins(mcrdb_environment);
   CREATE INDEX IF NOT EXISTS idx_mcrdb_collection_year ON proteins(mcrdb_collection_year);

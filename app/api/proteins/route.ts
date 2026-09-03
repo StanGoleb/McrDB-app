@@ -109,7 +109,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ items, total })
     }
 
-    // Default paginated listing (with optional facet filters: host, host_group,
+    // Default paginated listing (with optional facet filters: host,
     // environment, year range - no family/subfamily selected).
     const hostsParam = url.searchParams.get('host')
     const hosts = hostsParam ? hostsParam.split(',').map((s) => s.trim()).filter(Boolean) : []

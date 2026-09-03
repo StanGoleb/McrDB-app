@@ -27,6 +27,8 @@ const TEXT_COLUMNS: Record<string, string> = {
   accession: 'src_protein_accession',
 }
 const EXACT_COLUMNS: Record<string, string> = {
+  // Kept so a bookmarked URL from before the field was withdrawn still resolves
+  // rather than erroring; it is no longer offered anywhere in the interface.
   host_group: 'mcrdb_host_group',
   environment: 'mcrdb_environment',
   // The bacterium, split out of src_organism at curation time so it can be
@@ -38,7 +40,7 @@ const ANY_COLUMNS = ['src_organism', 'src_strain', 'mcrdb_host_common', 'src_pro
 
 // fields offered in the UI (smart line tags + builder dropdown)
 export const QUERY_FIELDS = [
-  'any', 'organism', 'strain', 'genus', 'species', 'host', 'host_group',
+  'any', 'organism', 'strain', 'genus', 'species', 'host',
   'environment', 'country', 'family', 'subfamily', 'product', 'accession', 'year',
 ]
 

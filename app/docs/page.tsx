@@ -37,7 +37,6 @@ export default function DocsPage() {
     { name: "src_collection_date", description: "Sample collection date, when provided." },
     { name: "src_isolation_source", description: "Isolation source / sample type." },
     { name: "src_host", description: "Host organism, when applicable." },
-    { name: "mcrdb_host_group", description: "Coarse host category (Human, Mammal, Bird, Fish, Invertebrate, Plant, Environment, …), derived from the normalized host." },
     { name: "mcrdb_host_common", description: "Normalized species-level host (e.g. pig, chicken), cleaned so spelling/case variants collapse to one entry." },
     { name: "mcrdb_host_scientific", description: "Normalized scientific (species) name of the host." },
     { name: "mcrdb_annotation_status", description: "How completely the source annotated the record: named (family and subfamily given), family (family only), unnamed (called mcr but no family named), candidate (not called mcr; found by the reference search). Derived, not stored." },
@@ -165,7 +164,7 @@ export default function DocsPage() {
               table, accepts either a typed query or a structured builder. Typed terms are matched against all indexed
               text fields and combined conjunctively. A term may be restricted to a single field with
               <span className="font-mono"> field:value</span> or <span className="font-mono">[Field] value</span>.
-              Supported fields are <span className="font-mono">organism, strain, host, host_group, environment, country,
+              Supported fields are <span className="font-mono">organism, strain, host, environment, country,
               family, subfamily, product, accession</span> and <span className="font-mono">year</span>. Terms may be
               joined with <span className="font-mono">AND</span>, <span className="font-mono">OR</span> and
               <span className="font-mono"> NOT</span>.

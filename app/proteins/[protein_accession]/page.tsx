@@ -122,7 +122,6 @@ export default function ProteinDetailsPage() {
         ['Closest qcov', protein.mcrdb_closest_qcov],
         ['Environment', protein.mcrdb_environment],
         ['Host', protein.mcrdb_host_common],
-        ['Host group', protein.mcrdb_host_group],
         ['Host (species)', protein.mcrdb_host_scientific],
         ['Collection year', protein.mcrdb_collection_year],
         ['Collection date', protein.mcrdb_collection_date_iso],

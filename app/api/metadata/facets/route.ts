@@ -81,7 +81,6 @@ export async function GET(request: Request) {
         .all(...params) as Row[]
     }
 
-    const host_groups = facet('mcrdb_host_group', 'host_group').sort(byName)
     const environments = facet('mcrdb_environment', 'environment').sort(byName)
     // The bacterium itself. src_organism carries the strain designation, so it
     // is split into genus and binomial at build time; those are what the filters
@@ -132,7 +131,6 @@ export async function GET(request: Request) {
       .get() as { min: number | null; max: number | null }
 
     return NextResponse.json({
-      host_groups,
       environments,
       genera,
       species,

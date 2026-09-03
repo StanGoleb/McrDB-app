@@ -16,7 +16,6 @@ const BASE_COLUMN_ORDER = [
   "mcrdb_closest_qcov",
   // --- MCRDB: normalized metadata ---
   "mcrdb_environment",
-  "mcrdb_host_group",
   "mcrdb_host_common",
   "mcrdb_host_scientific",
   "mcrdb_collection_year",

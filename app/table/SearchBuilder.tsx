@@ -12,7 +12,6 @@ const FIELDS: { key: string; label: string; kind: "text" | "exact" | "year" }[] 
   { key: "genus", label: "Bacterial genus", kind: "exact" },
   { key: "species", label: "Bacterial species", kind: "exact" },
   { key: "host", label: "Host", kind: "text" },
-  { key: "host_group", label: "Host group", kind: "exact" },
   { key: "environment", label: "Environment", kind: "exact" },
   { key: "country", label: "Country", kind: "text" },
   { key: "family", label: "MCR family", kind: "text" },
@@ -95,7 +94,7 @@ export default function SearchBuilder({ onRun, onClear, activeCount }: {
 
       <p className="text-xs text-muted-foreground">
         Tag a field with <span className="font-mono">[Field]</span> or <span className="font-mono">field:value</span> (organism, strain,
-        host, host_group, environment, country, family, subfamily, product, accession, year). Untagged words search all fields.
+        host, environment, country, family, subfamily, product, accession, year). Untagged words search all fields.
         Combine terms with <span className="font-mono">AND</span> / <span className="font-mono">OR</span> /
         <span className="font-mono"> NOT</span> (e.g. <span className="font-mono">coli AND NOT host:pig</span>).
       </p>
