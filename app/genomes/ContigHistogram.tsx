@@ -13,7 +13,7 @@ type Payload = {
 const SERIES = [
   { key: 'plasmid', label: 'Plasmid', varName: '--c-plasmid' },
   { key: 'chromosome', label: 'Chromosome', varName: '--c-chromosome' },
-  { key: 'virus', label: 'Virus', varName: '--c-virus' },
+  { key: 'virus', label: 'Virus signal', varName: '--c-virus' },
 ] as const
 
 // Internal coordinate system; the SVG scales to the container via viewBox.
@@ -218,6 +218,18 @@ export default function ContigHistogram({ query = '', environment = '' }: { quer
           )
         })()}
       </div>
+      {/*
+        geNomad's viral class is the one that cannot be read at face value, and
+        the chart is where a reader meets it. Of the 259 contigs it puts there,
+        180 carry a plasmid replicon type from MOB-suite -- 107 IncHI1B and 62
+        IncY, the phage-plasmid -- and 45 more are under 20 kb, too short to
+        call. None is the genome of a free virus. Saying "virus" without saying
+        that is the misreading this note exists to stop.
+      */}
+      <p className="mt-2 text-xs text-muted-foreground">
+        Classes are geNomad&rsquo;s. The viral class marks a phage-like signal rather than a free virus: most of those
+        contigs are phage-plasmids or carry a plasmid replicon type, and the rest are too short to place.
+      </p>
     </div>
   )
 }

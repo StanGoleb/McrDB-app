@@ -669,15 +669,41 @@ function Section({ title, defaultOpen = false, children }: { title: string; defa
   )
 }
 
-export default function ContigList({ contigs, assemblyKey }: { contigs: ContigWithHits[]; assemblyKey?: string }) {
-  const firstId = contigs[0]?.contig_id
-  // Auto-open the first contig only when the assembly changes, so the user's
-  // manual expand/collapse is preserved across refetches.
-  const [open, setOpen] = React.useState<string[]>(firstId ? [firstId] : [])
+export default function ContigList({
+  contigs,
+  assemblyKey,
+  focusContig,
+}: {
+  contigs: ContigWithHits[]
+  assemblyKey?: string
+  /** Contig to open and scroll to, from ?contig= on the assembly page. */
+  focusContig?: string | null
+}) {
+  // A contig named in the URL is the one to open. Arriving without one means the
+  // reader came to see the assembly, so nothing is expanded and the contigs sit
+  // in their own order: opening the first was a guess that was wrong whenever
+  // the mcr contig was the ninetieth, and it hid that fact behind a full detail
+  // panel for a contig nobody asked about.
+  //
+  // Matching ignores the RefSeq prefix and the version, the two ways the same
+  // contig is spelled between a protein record and this table.
+  const bare = (id: string) => id.replace(/^(NZ_|NC_|NG_)/, '').split('.')[0]
+  const wanted = focusContig
+    ? contigs.find((c) => bare(c.contig_id) === bare(focusContig))?.contig_id
+    : undefined
+
+  const [open, setOpen] = React.useState<string[]>(wanted ? [wanted] : [])
   React.useEffect(() => {
-    setOpen(firstId ? [firstId] : [])
+    setOpen(wanted ? [wanted] : [])
+    if (wanted) {
+      // After the accordion has rendered the opened item, not before.
+      const id = window.setTimeout(() => {
+        document.getElementById(`contig-${wanted}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }, 80)
+      return () => window.clearTimeout(id)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assemblyKey])
+  }, [assemblyKey, wanted])
 
   if (contigs.length === 0) {
     return <div className="text-sm text-muted-foreground">No contigs recorded for this assembly.</div>
@@ -700,7 +726,7 @@ export default function ContigList({ contigs, assemblyKey }: { contigs: ContigWi
         const hasMobility = !!(c.mob_rep_type || c.mob_relaxase_type || c.mob_mpf_type)
 
         return (
-          <AccordionItem key={c.contig_id} value={c.contig_id} className="overflow-hidden rounded-md border bg-card">
+          <AccordionItem key={c.contig_id} value={c.contig_id} id={`contig-${c.contig_id}`} className="overflow-hidden scroll-mt-4 rounded-md border bg-card">
             <AccordionTrigger className="px-3 py-2.5 hover:no-underline">
               <div className="flex flex-1 flex-wrap items-center gap-2 text-left">
                 <span className="font-mono text-sm break-all">{c.contig_id}</span>

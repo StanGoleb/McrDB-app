@@ -183,7 +183,7 @@ export default function ProteinDetailsPage() {
               </Field>
             </Section>
 
-            <Section title="Where it came from">
+            <Section title="Metadata">
               <Field label="Organism">
                 <span className="italic">{formatValue(protein.src_organism)}</span>
               </Field>
@@ -195,7 +195,7 @@ export default function ProteinDetailsPage() {
               <Field label="Environment">{formatValue(protein.mcrdb_environment)}</Field>
               <Field label="Collection date">{formatValue(protein.mcrdb_collection_date_iso)}</Field>
               <Field label="Isolation source" wide>{formatValue(protein.src_isolation_source)}</Field>
-              <Field label="Raw host, as NCBI records it" wide>{formatValue(protein.src_host)}</Field>
+              <Field label="Host, verbatim from the submission" wide>{formatValue(protein.src_host)}</Field>
             </Section>
 
             <Section title="Accessions">
@@ -206,39 +206,67 @@ export default function ProteinDetailsPage() {
                   </ExternalLink>
                 )}
               </Field>
-              <Field label="Nucleotide">
+              {/* The nucleotide accession is a contig we hold, so it gets both
+                  destinations: ours, opened on that contig rather than on the
+                  assembly's first, and NCBI's. Reaching a contig only by way of
+                  its assembly and then finding it among the others was the long
+                  way round. */}
+              <Field label="Nucleotide (contig)">
                 {formatValue(protein.src_nucleotide_accession) === '-' ? '-' : (
-                  <ExternalLink className="font-mono break-all" href={ncbi.nuccore(String(protein.src_nucleotide_accession))}>
-                    {String(protein.src_nucleotide_accession)}
-                  </ExternalLink>
+                  <span className="flex flex-wrap items-baseline gap-x-2">
+                    {assemblyAcc ? (
+                      <Link
+                        className="font-mono text-primary underline-offset-4 hover:underline break-all"
+                        href={`/genomes/${encodeURIComponent(assemblyAcc)}?contig=${encodeURIComponent(String(protein.src_nucleotide_accession))}`}
+                      >
+                        {String(protein.src_nucleotide_accession)}
+                      </Link>
+                    ) : (
+                      <span className="font-mono break-all">{String(protein.src_nucleotide_accession)}</span>
+                    )}
+                    <ExternalLink className="text-xs font-normal" href={ncbi.nuccore(String(protein.src_nucleotide_accession))}>
+                      NCBI
+                    </ExternalLink>
+                  </span>
                 )}
               </Field>
               <Field label="Assembly">
                 {formatValue(protein.src_assembly_accession) === '-' ? '-' : (
-                  <Link className="font-mono text-primary underline-offset-4 hover:underline break-all" href={`/genomes/${encodeURIComponent(String(protein.src_assembly_accession))}`}>
-                    {String(protein.src_assembly_accession)}
-                  </Link>
+                  <span className="flex flex-wrap items-baseline gap-x-2">
+                    <Link className="font-mono text-primary underline-offset-4 hover:underline break-all" href={`/genomes/${encodeURIComponent(String(protein.src_assembly_accession))}`}>
+                      {String(protein.src_assembly_accession)}
+                    </Link>
+                    <ExternalLink className="text-xs font-normal" href={genome?.ncbi_url ?? `https://www.ncbi.nlm.nih.gov/datasets/genome/${encodeURIComponent(String(protein.src_assembly_accession))}/`}>
+                      NCBI
+                    </ExternalLink>
+                  </span>
                 )}
               </Field>
-              {/* A RefSeq WP_ accession names a protein, not a locus, so the same
-                  one can sit on thousands of genomes. Say how many, and give both
-                  ways of going to look at them: our own records, and the NCBI
-                  group that explains why there are so many. */}
-              {Number(protein.mcrdb_records_with_this_accession) > 1 ? (
-                <Field label="Records sharing it" wide>
-                  <span className="tabular-nums">
-                    {Number(protein.mcrdb_records_with_this_accession).toLocaleString('en-US')}
-                  </span>{' '}
-                  <span className="font-normal text-muted-foreground">
-                    records carry this identical protein, one per genome.
-                  </span>{' '}
-                  <Link
-                    className="font-normal text-primary underline-offset-4 hover:underline"
-                    href={`/table?accession=${encodeURIComponent(String(protein.src_protein_accession))}`}
-                  >
-                    Show them in the table
-                  </Link>
-                  <span className="font-normal text-muted-foreground"> · </span>
+              {/* A protein accession always belongs to an Identical Protein
+                  Group, whether or not our own set happens to hold more than one
+                  record for it, so the link is unconditional and only the count
+                  beside it depends on what we hold. */}
+              {formatValue(protein.src_protein_accession) !== '-' ? (
+                <Field label="Identical proteins" wide>
+                  {Number(protein.mcrdb_records_with_this_accession) > 1 ? (
+                    <>
+                      <span className="tabular-nums">
+                        {Number(protein.mcrdb_records_with_this_accession).toLocaleString('en-US')}
+                      </span>{' '}
+                      <span className="font-normal text-muted-foreground">records here carry this same protein, one per genome.</span>{' '}
+                      <Link
+                        className="font-normal text-primary underline-offset-4 hover:underline"
+                        href={`/table?accession=${encodeURIComponent(String(protein.src_protein_accession))}`}
+                      >
+                        Show them in the table
+                      </Link>
+                      <span className="font-normal text-muted-foreground"> · </span>
+                    </>
+                  ) : (
+                    <span className="font-normal text-muted-foreground">
+                      This protein appears on one record here.{' '}
+                    </span>
+                  )}
                   <ExternalLink className="font-normal" href={ncbi.ipg(String(protein.src_protein_accession))}>
                     Identical Protein Group at NCBI
                   </ExternalLink>
@@ -252,20 +280,13 @@ export default function ProteinDetailsPage() {
             </div>
 
             <div className="rounded border border-border p-4">
-              <div className="text-xs uppercase tracking-wide text-muted-foreground mb-3">Associated Assembly / Genome</div>
+              <div className="text-xs uppercase tracking-wide text-muted-foreground mb-3">What that assembly contains</div>
               {assemblyAcc ? (
                 <div className="space-y-3">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <Link className="font-mono text-primary underline-offset-4 hover:underline break-all" href={`/genomes/${encodeURIComponent(assemblyAcc)}`}>
-                      {assemblyAcc}
-                    </Link>
-                    {genome?.ncbi_url ? (
-                      <ExternalLink className="text-sm break-all" href={genome.ncbi_url}>
-                        NCBI assembly
-                      </ExternalLink>
-                    ) : null}
-                  </div>
-
+                  {/* The accession and its two links are in Accessions above; this
+                      section is only what that assembly contains, so repeating
+                      them here made the same identifier appear three times on one
+                      screen. */}
                   {loadingGenome ? (
                     <div className="text-sm text-muted-foreground">Loading genome summary…</div>
                   ) : genome ? (

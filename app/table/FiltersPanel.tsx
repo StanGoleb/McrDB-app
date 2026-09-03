@@ -587,7 +587,14 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
                 </PopoverContent>
               </Popover>
 
-              <label className="text-sm text-muted-foreground mt-3 mb-1">Location</label>
+              <div className="mt-3 mb-1 flex items-center gap-1.5">
+                <label className="text-sm text-muted-foreground">Location (geNomad)</label>
+                <Hint>
+                  Whether the contig looks chromosomal, plasmid or viral to geNomad. The viral class is a signal, not
+                  an identity: 180 of those 259 contigs carry a plasmid replicon type from MOB-suite, and none is a
+                  free virus genome.
+                </Hint>
+              </div>
               <div className="flex flex-col gap-1">
                 {locations.map((l) => (
                   <label key={l.value} className="flex items-center gap-2">
@@ -597,7 +604,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
                 ))}
               </div>
 
-              <label className="text-sm text-muted-foreground mt-3 mb-1">Replicon type</label>
+              <label className="text-sm text-muted-foreground mt-3 mb-1">Replicon type (MOB-suite)</label>
               <Popover>
                 <PopoverTrigger>
                   <div className="border-input rounded-md border px-3 py-2 text-sm w-full flex items-center justify-between">

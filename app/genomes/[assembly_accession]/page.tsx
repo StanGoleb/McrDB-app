@@ -3,7 +3,7 @@
 import * as React from 'react'
 import { ExternalLink } from '@/components/ui/external-link'
 import Link from 'next/link'
-import { useParams } from 'next/navigation'
+import { useParams, useSearchParams } from 'next/navigation'
 import ContigList, { type ContigWithHits } from './ContigList'
 import BackLink from '@/app/components/BackLink'
 
@@ -27,12 +27,21 @@ function formatNumber(value: number | null) {
 
 export default function GenomeDetailsPage() {
   const params = useParams<{ assembly_accession?: string | string[] }>()
+  // ?contig= arrives from a protein record, whose nucleotide accession is a
+  // contig in here; without it the reader lands on the assembly and has to find
+  // the contig among the other hundred and twenty-seven.
+  const focusContig = useSearchParams().get('contig')
   const assemblyAcc = readParam(params?.assembly_accession)
 
   const [genome, setGenome] = React.useState<GenomeRow | null>(null)
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
   const [contigs, setContigs] = React.useState<ContigWithHits[] | null>(null)
+  // Contigs with an mcr gene, for the jump links in the header.
+  const mcrContigs = React.useMemo(
+    () => (contigs ?? []).filter((c) => c.has_mcr || c.hits?.some((h: any) => h.is_mcr === 1)),
+    [contigs],
+  )
   const [contigsLoading, setContigsLoading] = React.useState(false)
   const [contigsError, setContigsError] = React.useState<string | null>(null)
   const [includeEmpty, setIncludeEmpty] = React.useState(false)
@@ -187,6 +196,26 @@ export default function GenomeDetailsPage() {
                 {contigs?.length ?? 0} of {totalContigs} with gene hits
               </p>
             ) : null}
+            {/* An assembly can hold a hundred and twenty-eight contigs and two of
+                them carry mcr. Nothing is expanded on arrival, so say which ones
+                those are and let the reader jump straight to one; the link goes
+                through ?contig= so it is the same route, and the same URL, as
+                arriving here from a protein record. */}
+            {mcrContigs.length > 0 ? (
+              <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
+                <span>{mcrContigs.length === 1 ? 'Carries mcr on' : 'Carries mcr on'}</span>
+                {mcrContigs.map((c) => (
+                  <Link
+                    key={c.contig_id}
+                    href={`/genomes/${encodeURIComponent(assemblyAcc)}?contig=${encodeURIComponent(c.contig_id)}`}
+                    scroll={false}
+                    className="rounded border border-border px-1.5 py-0.5 font-mono text-primary underline-offset-4 hover:border-primary hover:underline"
+                  >
+                    {c.contig_id}
+                  </Link>
+                ))}
+              </p>
+            ) : null}
           </div>
           <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
             <input
@@ -212,7 +241,7 @@ export default function GenomeDetailsPage() {
           <div className="text-sm text-muted-foreground">Loading contigs…</div>
         )}
         {contigs ? (
-          <ContigList contigs={contigs} assemblyKey={assemblyAcc} />
+          <ContigList contigs={contigs} assemblyKey={assemblyAcc} focusContig={focusContig} />
         ) : null}
       </section>
     </main>
