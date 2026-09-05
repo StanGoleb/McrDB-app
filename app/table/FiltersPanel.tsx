@@ -398,12 +398,12 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
               <Checkbox checked={annotatedOnly} tabIndex={-1} className="pointer-events-none" />
               <span className="text-sm text-muted-foreground">Use the NCBI annotation only</span>
             </button>
-            <Hint>Off, the family filter also matches records we named ourselves, not only what NCBI annotated.</Hint>
+            <Hint>Off, the family filter also matches the closest-reference assignment, not only the depositor&rsquo;s annotation.</Hint>
           </div>
 
           <div className="mt-3 mb-1 flex items-center gap-1.5">
             <label className="text-sm text-muted-foreground">Annotation status</label>
-            <Hint href="/docs">How completely NCBI named the gene. Nothing ticked shows every record.</Hint>
+            <Hint href="/docs">How completely the depositor named the gene. Nothing ticked shows every record.</Hint>
           </div>
           <div className="flex flex-col gap-1">
             {ANNOTATION_OPTIONS.map((o) => (
@@ -431,8 +431,8 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
               <span className="text-sm text-foreground">Enable similarity filters on closest ref (pident / qcov)</span>
             </button>
             <Hint className="ml-1.5">
-              Widens the search: the family filter starts matching records we named ourselves, and the sliders set how
-              good that match has to be.
+              Widens the search to records assigned by closest reference. The sliders set the minimum identity and
+              coverage that assignment must reach.
             </Hint>
           </div>
           <div className={`${similarityEnabled ? '' : 'opacity-60 pointer-events-none'} mt-2`}>
@@ -589,10 +589,9 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
 
               <div className="mt-3 mb-1 flex items-center gap-1.5">
                 <label className="text-sm text-muted-foreground">Location (geNomad)</label>
-                <Hint>
-                  Whether the contig looks chromosomal, plasmid or viral to geNomad. The viral class is a signal, not
-                  an identity: 180 of those 259 contigs carry a plasmid replicon type from MOB-suite, and none is a
-                  free virus genome.
+                <Hint href="/docs">
+                  geNomad&rsquo;s call for the contig. Its viral class is a signal, not an identity: most of those
+                  contigs carry a plasmid replicon type, and none is a free virus genome.
                 </Hint>
               </div>
               <div className="flex flex-col gap-1">

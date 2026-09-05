@@ -1,6 +1,7 @@
 "use client"
 
 import { DEFAULT_PIDENT_MIN, DEFAULT_QCOV_MIN } from '@/lib/constants'
+import { Search as SearchIcon, SlidersHorizontal } from 'lucide-react'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import MapWrapper from '@/app/components/MapWrapper'
@@ -663,14 +664,19 @@ export default function TablePage() {
           onClick={() => setFiltersOpen((v) => !v)}
           className="inline-flex h-8 items-center rounded border bg-background px-3 text-sm hover:bg-muted"
         >
+          <SlidersHorizontal className="mr-1.5 size-3.5" />
           {filtersOpen ? 'Hide filters' : 'Filters'}
         </button>
+        {/* "Search" beside "Filters" read as the same kind of control and was
+            easy to miss. It opens a query builder, so it says so, and both
+            carry an icon: the pair is what a reader scans, not the words. */}
         <button
           type="button"
           onClick={() => setAdvancedOpen((v) => !v)}
           className={`inline-flex h-8 items-center rounded border px-3 text-sm hover:bg-muted ${advancedOpen ? 'bg-muted' : 'bg-background'}`}
         >
-          Search{searchActive ? ` (${searchActive.count})` : ''}
+          <SearchIcon className="mr-1.5 size-3.5" />
+          Advanced search{searchActive ? ` (${searchActive.count})` : ''}
         </button>
         <span className="text-sm text-muted-foreground tabular-nums">{total.toLocaleString()} results</span>
 
