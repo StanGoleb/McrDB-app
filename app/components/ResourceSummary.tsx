@@ -45,14 +45,14 @@ export default function ResourceSummary() {
     <section className="mx-auto mt-10 w-full max-w-5xl px-4 text-left">
       <h2 className="text-xl font-semibold">What is in the database</h2>
       <p className="mt-1 mb-5 text-sm text-muted-foreground">
-        Every mobile colistin resistance protein in the NCBI non-redundant database, re-annotated against the mcr
-        reference set, placed on its contig and put in the context of the genes around it.
+        Built by searching the mcr reference proteins against NCBI&rsquo;s non-redundant database, keeping every hit
+        rather than only the ones already named mcr. Each is placed on its contig, with the genes around it.
       </p>
 
       <div className="space-y-5">
         <Group
           title="The proteins"
-          note={`${fmt(proteins.records)} records collapse to ${fmt(proteins.uniqueSequences)} distinct sequences: one protein is usually deposited many times.`}
+          note={`${fmt(proteins.records)} records over ${fmt(proteins.uniqueSequences)} distinct sequences, unevenly: the commonest accounts for ${fmt(proteins.commonest)} records while ${fmt(proteins.singletons)} sequences appear once.`}
         >
           <Tile value={fmt(proteins.records)} label="protein records" href="/table" />
           <Tile value={fmt(proteins.uniqueSequences)} label="distinct sequences" />
@@ -62,7 +62,7 @@ export default function ResourceSummary() {
 
         <Group
           title="Where they come from"
-          note={`Host taxonomy is curated to the genus and species level; ${fmt(origin.countries)} countries and the years ${origin.yearMin}-${origin.yearMax} are represented.`}
+          note={`Host taxonomy curated to genus and species, from ${fmt(origin.countries)} countries and the years ${origin.yearMin}-${origin.yearMax}.`}
         >
           <Tile value={fmt(origin.genera)} label="bacterial genera" href="/table" />
           <Tile value={fmt(origin.species)} label="bacterial species" />
@@ -72,7 +72,7 @@ export default function ResourceSummary() {
 
         <Group
           title="Genomic context"
-          note={`Each mcr gene is placed on its contig, with every annotated gene within 10 kb either side and the recurring arrangements grouped.`}
+          note={`Every annotated gene within 10 kb either side of an mcr gene, with the arrangements that recur grouped together.`}
         >
           <Tile value={fmt(genomes.mcrContigs)} label="contigs carrying mcr" href="/genomes" />
           <Tile value={fmt(genomes.neighbourhoodGenes)} label="neighbouring genes" />
@@ -82,15 +82,12 @@ export default function ResourceSummary() {
       </div>
 
       <p className="mt-4 text-sm text-muted-foreground">
-        On those contigs sit {fmt(genomes.argCalls)} acquired resistance genes and {fmt(genomes.metalCalls)} metal-resistance
-        genes, and {fmt(genomes.islands)} genomic islands predicted across {fmt(genomes.islandContigs)} chromosomal contigs.
-        Those genomes reach the pipeline as {fmt(genomes.assemblyRows)} assembly records, because NCBI issues the same
-        assembly both a GenBank and a RefSeq accession and both copies are parsed; the records themselves are merged
-        across the two, so a gene deposited under both is one record here.{' '}
+        On those contigs sit {fmt(genomes.argCalls)} acquired resistance genes, {fmt(genomes.metalCalls)} metal-resistance
+        genes and {fmt(genomes.islands)} genomic islands.{' '}
         <Link href="/docs" className="text-primary underline-offset-4 hover:underline">
           How the data was built
         </Link>{' '}
-        describes every step and the thresholds it used.
+        lists every tool, version and threshold.
       </p>
     </section>
   )

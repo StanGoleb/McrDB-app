@@ -95,10 +95,9 @@ export default function GroupPage() {
             <GroupSynteny variants={data.variants} colorOf={colorOf} groupId={id} />
           </div>
           <p className="text-xs text-muted-foreground">
-            Each row is one arrangement variant, drawn to scale and aligned on the mcr (red). Arrow direction is the gene
-            strand and genes are labelled where they fit; hover a gene for its full product and distance from the mcr.
-            The contig count links to every contig carrying that arrangement, so a row is not a hand-picked example: the
-            named contig is only the locus the row was drawn from.
+            Each row is one arrangement variant, drawn to scale and aligned on the mcr (red). Arrow direction is the
+            gene strand; hover a gene for its product and distance from the mcr. The contig count links to every contig
+            carrying that arrangement — the named one is just the locus the row was drawn from.
           </p>
         </section>
       )}

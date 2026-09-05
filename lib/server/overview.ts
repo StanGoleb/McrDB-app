@@ -13,7 +13,7 @@ import { getDb, withGenomes } from '@/lib/server/db'
  */
 
 export type Overview = {
-  proteins: { records: number; uniqueSequences: number; families: number; subfamilies: number }
+  proteins: { records: number; uniqueSequences: number; families: number; subfamilies: number; commonest: number; singletons: number }
   origin: { genera: number; species: number; countries: number; yearMin: number; yearMax: number; withYear: number }
   genomes: {
     sourceGenomes: number; assemblies: number; assemblyRows: number; mcrContigs: number; contigs: number
@@ -54,6 +54,10 @@ function compute(): Overview {
     proteins: {
       records: one(p, 'SELECT COUNT(*) AS v FROM proteins'),
       uniqueSequences: one(p, 'SELECT COUNT(DISTINCT src_protein_sequence) AS v FROM proteins'),
+      // The shape of that collapse, which is lopsided: one sequence carries a
+      // third of the records while half of them are seen once.
+      commonest: one(p, 'SELECT COUNT(*) AS v FROM proteins GROUP BY src_protein_sequence ORDER BY v DESC LIMIT 1'),
+      singletons: one(p, 'SELECT COUNT(*) AS v FROM (SELECT 1 FROM proteins GROUP BY src_protein_sequence HAVING COUNT(*) = 1)'),
       families: one(p, "SELECT COUNT(DISTINCT src_mcr_family) AS v FROM proteins WHERE src_mcr_family != 'missing'"),
       subfamilies: one(p, "SELECT COUNT(DISTINCT src_mcr_subfamily) AS v FROM proteins WHERE src_mcr_subfamily != 'missing'"),
     },

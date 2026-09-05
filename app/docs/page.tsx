@@ -37,11 +37,11 @@ export default function DocsPage() {
     { name: "src_collection_date", description: "Sample collection date, when provided." },
     { name: "src_isolation_source", description: "Isolation source / sample type." },
     { name: "src_host", description: "Host organism exactly as the depositor wrote it, when there is one." },
-    { name: "mcrdb_host_common", description: "The same host under one common name: 407 raw strings map to 260, so pig, swine, Sus scrofa and Sus scrofa domesticus all read as pig. A reviewed lookup on the exact raw string, never a guess — a string not in the table leaves this empty rather than being assigned a best match." },
+    { name: "mcrdb_host_common", description: "The same host under one common name: 407 raw strings map to 260, so pig, swine, Sus scrofa and Sus scrofa domesticus all read as pig. Exact-string lookup; a string not in the table leaves this empty." },
     { name: "mcrdb_host_scientific", description: "The binomial for that same host, from the same lookup." },
     { name: "mcrdb_annotation_status", description: "How completely the source annotated the record: named (family and subfamily given), family (family only), unnamed (called mcr but no family named), candidate (not called mcr; found by the reference search). Derived, not stored." },
     { name: "mcrdb_annotation_label", description: "The gene name to print, built from the source annotation alone. A question mark marks the level the source did not give: mcr-1.1 fully named, mcr-1.? family known and subfamily unresolved, mcr-? called mcr with no family, mcr? never called mcr. Our own call travels separately in mcrdb_closest_subfamily." },
-    { name: "mcrdb_genus", description: "Genus of the bacterium carrying the gene, curated from the source organism name so strain labels and spelling variants collapse. 56 genera; drives the bacterial genus filter. Empty on the 53 records whose organism names no genus: a vector, a metagenome, an uncultured bacterium, or a taxon above the rank of genus." },
+    { name: "mcrdb_genus", description: "Genus of the bacterium carrying the gene, from the source organism name with strain labels and spelling variants collapsed. 56 genera. Empty on the 53 records whose organism names no genus: a vector, a metagenome, an uncultured bacterium, or a taxon above genus rank." },
     { name: "mcrdb_species", description: "Species of the bacterium carrying the gene, curated the same way. 208 species, against 1,055 distinct raw organism strings, most of the difference being strain designations." },
     { name: "mcrdb_environment", description: "Hand-curated sample category (e.g. Clinical / human, Animals, Food / food chain, Surface water)." },
     { name: "mcrdb_collection_year", description: "Collection year parsed from the collection date, used by the year-range filter." },
@@ -227,10 +227,8 @@ export default function DocsPage() {
             <h2 className="text-base font-medium">Gene neighbourhoods</h2>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
               A neighbourhood is the stretch of sequence <span className="font-medium text-foreground">10 kb either
-              side</span> of an mcr gene. The same window is used everywhere the neighbourhood is measured, so a locus
-              means the same thing on the group pages, in the comparison figures and in the underlying analysis. It
-              comfortably contains the composite transposon that carries mcr-1 and the context around it, which works
-              out at a median of ten flanking genes per locus.
+              side</span> of an mcr gene: a median of ten flanking genes, enough to contain the composite transposon
+              that carries mcr-1 and the context around it.
             </p>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
               Every record was found by the same search against the reference prototypes, so every one is an mcr
@@ -263,9 +261,8 @@ export default function DocsPage() {
               context, and its variants are the ways that context is rearranged and substituted.
             </p>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-              One consequence is worth knowing when reading a group. The comparison treats a locus as an unordered set,
-              so two loci carrying the same families in a different order or orientation count as the same
-              arrangement. The per-group comparison figure is where that becomes visible, as crossing links between
+              The comparison treats a locus as an unordered set, so two loci carrying the same families in a different
+              order or orientation count as one arrangement. The comparison figure shows it, as crossing links between
               rows.
             </p>
           </section>

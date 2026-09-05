@@ -204,8 +204,7 @@ export default function GenomesPage() {
         <div className="border-t p-3">
           <p className="mb-3 text-xs text-muted-foreground">
             Length of the mcr-carrying contigs on a logarithmic scale, coloured by geNomad classification.
-            Plasmid contigs cluster at the smaller sizes and chromosomal contigs at the larger, showing where the mcr
-            genes reside. Classification is available for the mcr contigs only.
+            geNomad ran on these contigs only, not on the co-occurring ones.
           </p>
           <ContigHistogram query={debouncedQuery} environment={environment} />
         </div>
@@ -237,7 +236,7 @@ export default function GenomesPage() {
             Clear
           </button>
         )}
-        <span className="ml-auto text-xs text-muted-foreground tabular-nums" title="NCBI issues the same assembly a GenBank and a RefSeq accession; both copies are listed, and they share a numeric core.">
+        <span className="ml-auto text-xs text-muted-foreground tabular-nums" title="One genome can appear twice, under its GenBank and its RefSeq accession.">
               {total.toLocaleString()} assembly records
             </span>
       </div>
