@@ -6,7 +6,15 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import BackLink from '@/app/components/BackLink'
 
-type Item = { contig: string; assembly: string; mcr_family: string | null; mcr_subfamily: string | null; closest_subfamily: string | null }
+type Item = {
+  contig: string; assembly: string
+  mcr_family: string | null; mcr_subfamily: string | null; closest_subfamily: string | null
+  length: number | null; genomad_classification: string | null
+  mob_rep_type: string | null; mcr_genes_count: number | null
+}
+
+const fmtBp = (n: number | null) =>
+  n == null ? '-' : n >= 1e6 ? `${(n / 1e6).toFixed(2)} Mb` : n >= 1e3 ? `${Math.round(n / 1e3)} kb` : `${n} bp`
 
 export default function VariantContigsPage() {
   const params = useParams()
@@ -55,6 +63,9 @@ export default function VariantContigsPage() {
                   <th className="px-3 py-2 font-medium">Assembly</th>
                   <th className="px-3 py-2 font-medium">Contig</th>
                   <th className="px-3 py-2 font-medium">mcr</th>
+                  <th className="px-3 py-2 font-medium">Length</th>
+                  <th className="px-3 py-2 font-medium">Location</th>
+                  <th className="px-3 py-2 font-medium">Replicon</th>
                 </tr>
               </thead>
               <tbody>
@@ -65,8 +76,25 @@ export default function VariantContigsPage() {
                         {m.assembly}
                       </Link>
                     </td>
-                    <td className="px-3 py-1.5 font-mono text-xs">{m.contig}</td>
-                    <td className="px-3 py-1.5">{m.mcr_subfamily || m.mcr_family || m.closest_subfamily || '-'}</td>
+                    {/* The contig opens its assembly on that contig, the same route a
+                        protein record uses, instead of leaving the reader to find it. */}
+                    <td className="px-3 py-1.5">
+                      <Link
+                        className="font-mono text-xs text-primary underline-offset-4 hover:underline"
+                        href={`/genomes/${encodeURIComponent(m.assembly)}?contig=${encodeURIComponent(m.contig)}`}
+                      >
+                        {m.contig}
+                      </Link>
+                    </td>
+                    <td className="px-3 py-1.5">
+                      {m.mcr_subfamily || m.mcr_family || m.closest_subfamily || '-'}
+                      {(m.mcr_genes_count ?? 0) > 1 && (
+                        <span className="ml-1 text-xs text-muted-foreground">×{m.mcr_genes_count}</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-1.5 tabular-nums">{fmtBp(m.length)}</td>
+                    <td className="px-3 py-1.5">{m.genomad_classification || '-'}</td>
+                    <td className="px-3 py-1.5 font-mono text-xs">{m.mob_rep_type || '-'}</td>
                   </tr>
                 ))}
               </tbody>

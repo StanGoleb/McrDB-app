@@ -24,9 +24,15 @@ export async function GET(_request: Request, context: any) {
     }
     const items = db
       .prepare(
-        `SELECT cv.contig, cv.assembly, h.mcr_family, h.mcr_subfamily, h.closest_subfamily
+        // The contig's own attributes come along: a list of accessions is a list
+        // of things to go and look up one at a time, and length, geNomad class
+        // and replicon type are what a reader compares the contigs of one
+        // arrangement by.
+        `SELECT cv.contig, cv.assembly, h.mcr_family, h.mcr_subfamily, h.closest_subfamily,
+                c.length, c.genomad_classification, c.mob_rep_type, c.mcr_genes_count
          FROM contig_variant cv
          LEFT JOIN hits h ON h.nuc_core = cv.contig AND h.is_mcr = 1
+         LEFT JOIN contigs c ON c.nuc_core = cv.contig
          WHERE cv.group_id = ? AND cv.variant_idx = ?
          GROUP BY cv.contig
          ORDER BY cv.assembly

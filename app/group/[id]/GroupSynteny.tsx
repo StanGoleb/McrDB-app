@@ -4,12 +4,18 @@ import * as React from 'react'
 
 import Link from 'next/link'
 
-type Gene = { rel_start: number; rel_end: number; strand: number; cluster: string; product: string; is_mcr: number }
+type Gene = { rel_start: number; rel_end: number; strand: number; cluster: string; product: string; is_mcr: number; extentUnknown?: boolean }
 type Variant = { contig: string; assembly: string; size: number; variantIdx: number; genes: Gene[] }
 
 const MCR_FILL = '#e11d48'
 
 const LABEL_W = 225
+// No real mcr gene approaches this; the longest correct one in the table is
+// 2,757 bp and the shortest broken one 11,708.
+const MAX_MCR_BP = 10000
+// Half the median mcr gene, the width a row of unknown extent is drawn at.
+const NOMINAL_MCR_HALF = 813
+
 const PLOT_W = 1400          // wide on purpose: scroll instead of squeezing
 const ROW_H = 48
 const GENE_H = 20
@@ -17,10 +23,28 @@ const PAD = { top: 30, bottom: 12 }
 
 export default function GroupSynteny({ variants, colorOf, groupId }: { variants: Variant[]; colorOf: (g: Gene) => string; groupId: string }) {
   const [hover, setHover] = React.useState<{ x: number; y: number; g: Gene } | null>(null)
+
+  // Some mcr rows carry the contig's extent instead of the gene's, the GenBank
+  // source feature taken for the CDS. Curation repairs the ones whose real
+  // coordinates are in the CDS table; 54 rows have no match there and are left.
+  // Drawn as they stand, one of them is a bar across its whole row with the
+  // flanking genes underneath, and because the scale is fitted to every gene in
+  // the figure, a 5 Mb one flattens every other variant to a sliver.
+  //
+  // They are drawn at the median mcr length instead, and the tooltip says the
+  // extent is not the gene's, so a made-up width is never passed off as measured.
+  const drawn = React.useMemo(() => variants.map((v) => ({
+    ...v,
+    genes: v.genes.map((g) => {
+      if (!g.is_mcr || g.rel_end - g.rel_start <= MAX_MCR_BP) return g
+      return { ...g, rel_start: -NOMINAL_MCR_HALF, rel_end: NOMINAL_MCR_HALF, extentUnknown: true }
+    }),
+  })), [variants])
+
   if (!variants.length) return null
 
   let lo = 0, hi = 0
-  for (const v of variants) for (const g of v.genes) { if (g.rel_start < lo) lo = g.rel_start; if (g.rel_end > hi) hi = g.rel_end }
+  for (const v of drawn) for (const g of v.genes) { if (g.rel_start < lo) lo = g.rel_start; if (g.rel_end > hi) hi = g.rel_end }
   const pad = Math.max(300, (hi - lo) * 0.02)
   lo -= pad; hi += pad
   const scale = PLOT_W / (hi - lo)
@@ -56,7 +80,7 @@ export default function GroupSynteny({ variants, colorOf, groupId }: { variants:
           <line x1={LABEL_W} y1={PAD.top - 14} x2={LABEL_W + barBp * scale} y2={PAD.top - 14} className="stroke-muted-foreground" strokeWidth={1} />
           <text x={LABEL_W} y={PAD.top - 18} fontSize={10} className="fill-muted-foreground">{barBp / 1000} kb</text>
 
-          {variants.map((v, vi) => {
+          {drawn.map((v, vi) => {
             const yMid = PAD.top + vi * ROW_H + GENE_H / 2 + 4
             return (
               <g key={v.contig}>
@@ -99,6 +123,12 @@ export default function GroupSynteny({ variants, colorOf, groupId }: { variants:
           <div className="mt-0.5 text-muted-foreground tabular-nums">
             {hover.g.rel_start.toLocaleString()} to {hover.g.rel_end.toLocaleString()} bp from mcr · strand {hover.g.strand >= 0 ? '+' : '−'}
           </div>
+          {hover.g.extentUnknown && (
+            <div className="mt-1 text-amber-700 dark:text-amber-400">
+              The recorded extent for this gene is the contig&rsquo;s, not the gene&rsquo;s. Drawn at the median mcr
+              length; its position is correct, its width is not measured.
+            </div>
+          )}
         </div>
       )}
     </div>

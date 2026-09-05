@@ -25,6 +25,7 @@ python3 curation/complete_mcr_loci.py          ../data/genomes.sqlite ../data/cd
 python3 curation/rebuild_contig_cds.py         ../data/genomes.sqlite ../data/cds_full/cds_full.sqlite
 python3 curation/load_neighbourhood_groups.py  ../data/genomes.sqlite ../data/cds_full/cds_full.sqlite ../data/neighborhoods
 python3 curation/load_gene_clusters.py         ../data/genomes.sqlite ../data/neighborhoods/flankseq
+python3 curation/fix_mcr_extent.py             ../data/genomes.sqlite
 ```
 
 Independent of the above:
@@ -54,6 +55,7 @@ cd .. && MCRDB_HOST_DATA_DIR=$PWD/data docker compose -f app/docker-compose.yml 
 | `rebuild_contig_cds.py` | genomes | rebuilds the windowed CDS table the gene maps are drawn from |
 | `load_neighbourhood_groups.py` | genomes | loads the grouping: `contig_group`, `contig_variant`, `group_variant_genes` |
 | `load_gene_clusters.py` | genomes | attaches the four clustering levels (`cluster90/80/70/60`) used to colour the neighbourhood drawings |
+| `fix_mcr_extent.py` | genomes | 314 of 5,842 mcr rows in `group_variant_genes` carry the contig's extent instead of the gene's — the GenBank source feature taken for the CDS — which draws as a bar across the whole neighbourhood. Rewrites them from `contig_cds`, where the coordinates are right; 260 match, the remaining 54 have no CDS to match and the drawing marks them as unmeasured |
 | `load_islands.py` | genomes | loads island calls from the pipeline TSV |
 | `dedupe_tncomp_elements.py` | genomes | each contig's TnComp list arrives with every call repeated three times: 6,375,978 entries to 2,123,715. Removes nothing on a clean database. Run `VACUUM` afterwards to release ~550 MB. `mge_elements` is unaffected |
 | `build_mmseqs_best_hits.py` | mmseqs_index | one row per family, subfamily and target with the best identity and coverage. The table view reads these; computing them live aggregates up to 3.9 million rows per family and blocks the process for over a second. Requests that set a threshold still aggregate the raw table, because filtering first can change which hit is best |
