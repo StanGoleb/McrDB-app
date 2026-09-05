@@ -83,7 +83,7 @@ export default function SearchBuilder({ onRun, onClear, activeCount }: {
         />
         <Button size="sm" onClick={runLine}>Search</Button>
         <Button size="sm" variant="outline" className="dark:bg-slate-700 dark:text-slate-200" onClick={() => setAdvanced((v) => !v)}>
-          {advanced ? "Hide advanced" : "Advanced"}
+          {advanced ? "Hide query builder" : "Query builder"}
         </Button>
         {activeCount != null ? (
           <button onClick={clearAll} className="text-xs px-2 py-1 rounded border hover:bg-accent" title="Clear search">
