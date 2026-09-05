@@ -74,36 +74,16 @@ largest group, against 0.02 seconds with the index in place.
 
 ## 1b. Run the curation step
 
-The databases as they leave the pipeline are not what the application serves. The
-scripts in `curation/` complete the mcr loci the annotation join missed, rebuild
-the CDS table so it covers every contig with a located mcr gene, load the island
-calls and the neighbourhood grouping, and derive the genus and species columns
-the bacterium filters query. Skipping this leaves the application working but
-quietly incomplete: fewer contigs on the genome view, stale neighbourhood groups,
-no island bands, and two filters that return nothing.
+The databases as they leave the pipeline are not what the application serves.
+`curation/README.md` has the full sequence, the command for each script and what
+it does. Skipping the step leaves the application working but incomplete: fewer
+contigs on the genome view, stale neighbourhood groups, no island bands, empty
+bacterium filters, three times as many transposons per contig, and every
+closest-homolog request aggregating the raw hit table for over a second.
 
-Order matters. `curation/README.md` has the full sequence and says which script
-depends on which; the short version is that `complete_mcr_loci.py` runs before
-`rebuild_contig_cds.py` and `load_neighbourhood_groups.py`, because those two
-place their window on an mcr gene that has coordinates.
-
-`mark_refseq_twins.py` belongs here too, and the genome listing depends on it:
-without it every assembly that NCBI keeps under both a GenBank and a RefSeq
-accession appears twice, and the contig counts are inflated by the same double
-bookkeeping the protein deduplication removes at stage 04. `clamp_coverage.py`
-caps the handful of reported coverages that come back just above 100 percent.
-
-`dedupe_tncomp_elements.py` also belongs here. The TnComp results arrive with
-every call repeated three times, so without it the genome view reports three
-times as many transposons per contig as were found.
-
-`build_mmseqs_best_hits.py` belongs to the same step and runs against
-`mmseqs_index.sqlite`. It summarises the nine million raw hits into one best hit
-per family, subfamily and target, which is what the table reads when the
-closest-homolog columns are shown. Without it the application still works and
-says so in the log, but each of those requests aggregates the raw table for over
-a second, and because SQLite runs synchronously that second is a second in which
-the server answers nothing else.
+Order matters: `complete_mcr_loci.py` runs before `rebuild_contig_cds.py` and
+`load_neighbourhood_groups.py`, which place their window on an mcr gene that has
+coordinates.
 
 ## 2. Build & run
 
