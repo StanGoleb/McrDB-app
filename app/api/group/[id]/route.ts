@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { getDb } from '@/lib/server/db'
 import { clusterLevel, clusterColumn } from '@/lib/server/clusterLevel'
+import { familyColors } from '@/lib/colors'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -82,7 +83,22 @@ export async function GET(_request: Request, context: any) {
     // Whether a rendered clinker comparison figure exists for this group (same
     // location the /api/clinker/[group] route serves from).
     const hasClinker = fs.existsSync(path.join(process.env.MCRDB_DATA_DIR || '/data', 'clinker_groups', `g${id}.html`))
-    return NextResponse.json({ groupId: id, level, variants, columns, totalContigs, totalVariants, hasClinker })
+
+    // Colours are assigned over every family this group has at ANY of the four
+    // identity levels, not over the level being drawn. That is what holds them
+    // still: a family keeps its colour when the reader changes level, because
+    // its slot was never a function of which level was on screen. Assigning per
+    // level recoloured everything on every change — between 90% and 80% one
+    // group keeps 24 of its 39 families and all of them used to move.
+    const union = db
+      .prepare(`SELECT DISTINCT cluster90 AS c FROM group_variant_genes WHERE group_id = ? AND cluster90 <> ''
+                UNION SELECT DISTINCT cluster80 FROM group_variant_genes WHERE group_id = ? AND cluster80 <> ''
+                UNION SELECT DISTINCT cluster70 FROM group_variant_genes WHERE group_id = ? AND cluster70 <> ''
+                UNION SELECT DISTINCT cluster60 FROM group_variant_genes WHERE group_id = ? AND cluster60 <> ''`)
+      .all(id, id, id, id) as Array<{ c: string }>
+    const colors = familyColors(union.map((r) => r.c))
+
+    return NextResponse.json({ groupId: id, level, variants, columns, colors, totalContigs, totalVariants, hasClinker })
   } catch (err: any) {
     return serverError('group/[id]', err)
   }

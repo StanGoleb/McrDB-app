@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { geneColor, MCR_FILL, NEUTRAL_FILL } from '@/lib/colors'
+import { MCR_FILL, NEUTRAL_FILL } from '@/lib/colors'
 import { LoadingNote } from '@/components/ui/loading-note'
 import { useParams } from 'next/navigation'
 import GroupSynteny from './GroupSynteny'
@@ -18,7 +18,7 @@ type Column = { cluster: string; label: string; median: number; isMcr: boolean }
 export default function GroupPage() {
   const params = useParams()
   const id = String(params?.id ?? '')
-  const [data, setData] = React.useState<{ variants: Variant[]; columns: Column[]; totalContigs: number; totalVariants: number; hasClinker?: boolean } | null>(null)
+  const [data, setData] = React.useState<{ variants: Variant[]; columns: Column[]; colors: Record<string, string>; totalContigs: number; totalVariants: number; hasClinker?: boolean } | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [level, setLevel] = React.useState<ClusterLevel>(DEFAULT_CLUSTER_LEVEL)
 
@@ -31,17 +31,13 @@ export default function GroupPage() {
     return () => { alive = false }
   }, [id, level])
 
-  // Colour per gene family, ordered by position relative to the mcr.
-  const colorIdx = React.useMemo(() => {
-    const m: Record<string, number> = {}
-    data?.columns.filter((c) => !c.isMcr).forEach((c, i) => { m[c.cluster] = i })
-    return m
-  }, [data])
+  // The server assigns a colour per gene family over every level at once, so a
+  // family keeps its colour when the reader changes the clustering identity and
+  // only the families that actually merged or split move.
   const colorOf = React.useCallback((g: Gene) => {
     if (g.is_mcr) return MCR_FILL
-    const i = colorIdx[g.cluster]
-    return geneColor(i)
-  }, [colorIdx])
+    return data?.colors?.[g.cluster] ?? NEUTRAL_FILL
+  }, [data])
 
   return (
     <main className="w-full mx-auto max-w-[1600px] px-4 py-6 space-y-4">
