@@ -724,6 +724,10 @@ export default function ContigList({
         // badge and the map saying the same thing.
         const nMcr = c.hits.filter((h) => h.is_mcr === 1).length
         const hasMobility = !!(c.mob_rep_type || c.mob_relaxase_type || c.mob_mpf_type)
+        const hasGenomad = !!c.genomad_classification
+          || c.genomad_chromosome_score != null
+          || c.genomad_plasmid_score != null
+          || c.genomad_virus_score != null
 
         return (
           <AccordionItem key={c.contig_id} value={c.contig_id} id={`contig-${c.contig_id}`} className="overflow-hidden scroll-mt-4 rounded-md border bg-card">
@@ -768,14 +772,19 @@ export default function ContigList({
                 </div>
               </div>
 
-              <Section title="geNomad">
-                <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground md:grid-cols-4">
-                  <div className="md:col-span-4"><span className="font-medium text-foreground">classification:</span> {fmt(c.genomad_classification)}</div>
-                  <div><span className="font-medium text-foreground">chromosome:</span> {fmtNum(c.genomad_chromosome_score, 3)}</div>
-                  <div><span className="font-medium text-foreground">plasmid:</span> {fmtNum(c.genomad_plasmid_score, 3)}</div>
-                  <div><span className="font-medium text-foreground">virus:</span> {fmtNum(c.genomad_virus_score, 3)}</div>
-                </div>
-              </Section>
+              {/* geNomad ran on the mcr contigs only, all 34,926 of them, and on none
+                  of the 3,307,533 co-occurring ones. On those the section is empty by
+                  construction, so it is not drawn rather than offering four dashes. */}
+              {hasGenomad && (
+                <Section title="geNomad">
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground md:grid-cols-4">
+                    <div className="md:col-span-4"><span className="font-medium text-foreground">classification:</span> {fmt(c.genomad_classification)}</div>
+                    <div><span className="font-medium text-foreground">chromosome:</span> {fmtNum(c.genomad_chromosome_score, 3)}</div>
+                    <div><span className="font-medium text-foreground">plasmid:</span> {fmtNum(c.genomad_plasmid_score, 3)}</div>
+                    <div><span className="font-medium text-foreground">virus:</span> {fmtNum(c.genomad_virus_score, 3)}</div>
+                  </div>
+                </Section>
+              )}
 
               {hasMobility && (
                 <Section title="MOBsuite">

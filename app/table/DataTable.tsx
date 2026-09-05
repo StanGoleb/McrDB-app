@@ -125,36 +125,45 @@ export default function DataTable({ data, visibleColumns, total, pageIndex, page
           enableSorting: true,
         }
       }
-      // src_protein_accession is NOT unique (IPG groups collapse many records to
-      // one accession), so it must NOT link to an internal record. Link out to its
-      // NCBI protein page instead, where the meaning of the accession is clear.
-      if (k === 'src_protein_accession') {
-        return {
-          accessorKey: k,
-          header: k,
-          cell: (info: any) => {
-            const val = info.getValue() as string
-            if (!val) return ''
-            return (
-              <ExternalLink className="font-mono text-xs" href={`https://www.ncbi.nlm.nih.gov/protein/${encodeURIComponent(String(val))}`}>
-                {val}
-              </ExternalLink>
-            )
-          },
-          enableSorting: true,
+      // Every accession reads the same way: the value links into MCRDB, and a
+      // marker beside it opens NCBI. They each did something different before --
+      // the protein accession went only to NCBI, the assembly only to us, and the
+      // nucleotide accession was plain text.
+      //
+      // src_protein_accession is not unique: an IPG accession can stand for
+      // thousands of records, so its internal link lands on one of them. That page
+      // states the count and links to the rest, which is where the ambiguity is
+      // resolved rather than hidden by refusing to link at all.
+      if (k === 'src_protein_accession' || k === 'src_assembly_accession' || k === 'src_nucleotide_accession') {
+        const internal = (val: string, row: any): string | null => {
+          if (k === 'src_protein_accession') return `/proteins/${encodeURIComponent(val)}`
+          if (k === 'src_assembly_accession') return `/genomes/${encodeURIComponent(val)}`
+          const asm = row?.src_assembly_accession
+          return asm ? `/genomes/${encodeURIComponent(String(asm))}?contig=${encodeURIComponent(val)}` : null
         }
-      }
-      if (k === 'src_assembly_accession') {
+        const ncbi = (val: string): string => {
+          const path = k === 'src_protein_accession' ? 'protein'
+            : k === 'src_assembly_accession' ? 'datasets/genome' : 'nuccore'
+          return `https://www.ncbi.nlm.nih.gov/${path}/${encodeURIComponent(val)}`
+        }
         return {
           accessorKey: k,
           header: k,
           cell: (info: any) => {
             const val = info.getValue() as string
             if (!val) return ''
+            const href = internal(String(val), info.row.original)
             return (
-              <Link className="text-primary underline-offset-4 hover:underline" href={`/genomes/${encodeURIComponent(String(val))}`}>
-                {val}
-              </Link>
+              <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+                {href ? (
+                  <Link className="font-mono text-xs text-primary underline-offset-4 hover:underline" href={href}>{val}</Link>
+                ) : (
+                  <span className="font-mono text-xs">{val}</span>
+                )}
+                <ExternalLink href={ncbi(String(val))} title="Open at NCBI">
+                  <span className="sr-only">Open {val} at NCBI</span>
+                </ExternalLink>
+              </span>
             )
           },
           enableSorting: true,
