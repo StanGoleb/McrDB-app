@@ -84,19 +84,43 @@ export async function GET(_request: Request, context: any) {
     // location the /api/clinker/[group] route serves from).
     const hasClinker = fs.existsSync(path.join(process.env.MCRDB_DATA_DIR || '/data', 'clinker_groups', `g${id}.html`))
 
-    // Colours are assigned over every family this group has at ANY of the four
-    // identity levels, not over the level being drawn. That is what holds them
-    // still: a family keeps its colour when the reader changes level, because
-    // its slot was never a function of which level was on screen. Assigning per
-    // level recoloured everything on every change — between 90% and 80% one
-    // group keeps 24 of its 39 families and all of them used to move.
-    const union = db
-      .prepare(`SELECT DISTINCT cluster90 AS c FROM group_variant_genes WHERE group_id = ? AND cluster90 <> ''
-                UNION SELECT DISTINCT cluster80 FROM group_variant_genes WHERE group_id = ? AND cluster80 <> ''
-                UNION SELECT DISTINCT cluster70 FROM group_variant_genes WHERE group_id = ? AND cluster70 <> ''
-                UNION SELECT DISTINCT cluster60 FROM group_variant_genes WHERE group_id = ? AND cluster60 <> ''`)
-      .all(id, id, id, id) as Array<{ c: string }>
-    const colors = familyColors(union.map((r) => r.c))
+    // Colours are keyed on what a family CONTAINS, not on what MMseqs called it.
+    //
+    // Each level is clustered independently, so a family whose membership barely
+    // changes is still handed a different representative accession: keying on the
+    // accession, only 45-82% of genes kept their colour between 90% and 80%.
+    // Keying on the family's smallest member gene, 90-100% do. A family that does
+    // not change keeps its smallest member and so its colour; when two merge, the
+    // union's smallest member is the smallest of one of them, so that half holds
+    // still and the other moves to meet it. What is left moving is the merge
+    // itself, which is what the reader changed the level to see.
+    //
+    // Assignment runs over the keys of all four levels at once, so a colour is
+    // never a function of the level on screen.
+    const all = db
+      .prepare(`SELECT contig, rel_start, cluster90, cluster80, cluster70, cluster60
+                FROM group_variant_genes WHERE group_id = ?`)
+      .all(id) as Array<{ contig: string; rel_start: number; cluster90: string; cluster80: string; cluster70: string; cluster60: string }>
+
+    const LEVELS = ['cluster90', 'cluster80', 'cluster70', 'cluster60'] as const
+    /** Smallest member gene of each family, per level. */
+    const keyOf: Record<string, Map<string, string>> = {}
+    for (const col of LEVELS) {
+      const m = new Map<string, string>()
+      for (const r of all) {
+        const cluster = r[col]
+        if (!cluster) continue
+        // Zero-padded so the comparison orders by position, not by digit string.
+        const member = `${r.contig}:${String(r.rel_start).padStart(10, '0')}`
+        const seen = m.get(cluster)
+        if (seen === undefined || member < seen) m.set(cluster, member)
+      }
+      keyOf[col] = m
+    }
+
+    const byKey = familyColors(LEVELS.flatMap((col) => Array.from(keyOf[col].values())))
+    const colors: Record<string, string> = {}
+    for (const [cluster, key] of keyOf[clusterColumn(level)]) colors[cluster] = byKey[key]
 
     return NextResponse.json({ groupId: id, level, variants, columns, colors, totalContigs, totalVariants, hasClinker })
   } catch (err: any) {

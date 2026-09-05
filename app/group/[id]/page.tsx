@@ -22,11 +22,22 @@ export default function GroupPage() {
   const [error, setError] = React.useState<string | null>(null)
   const [level, setLevel] = React.useState<ClusterLevel>(DEFAULT_CLUSTER_LEVEL)
 
+  // Changing the level rebuilds every gene in the figure -- up to thirty variants
+  // of twenty genes, each an absolutely positioned element. React runs that as an
+  // urgent update by default, which blocks the click that started it and reads as
+  // the page hanging. As a transition it stays interactive: the old figure keeps
+  // its colours until the new ones are ready, and `pending` says so meanwhile.
+  const [pending, startTransition] = React.useTransition()
+
   React.useEffect(() => {
     let alive = true
     fetch(`/api/group/${encodeURIComponent(id)}?level=${level}`, { cache: 'no-store' })
       .then((r) => r.json())
-      .then((d) => { if (alive) { if (d?.error) setError(String(d.error)); else setData(d) } })
+      .then((d) => {
+        if (!alive) return
+        if (d?.error) setError(String(d.error))
+        else startTransition(() => setData(d))
+      })
       .catch(() => { if (alive) setError('Failed to load.') })
     return () => { alive = false }
   }, [id, level])
@@ -76,8 +87,13 @@ export default function GroupPage() {
 
       {data && (
         <section className="space-y-2">
-          <ClusterLevelPicker value={level} onChange={setLevel} />
-          <GroupSynteny variants={data.variants} colorOf={colorOf} groupId={id} />
+          <span className="flex items-center gap-2">
+            <ClusterLevelPicker value={level} onChange={setLevel} />
+            {pending && <span className="text-xs text-muted-foreground">recolouring…</span>}
+          </span>
+          <div className={pending ? 'opacity-60 transition-opacity' : 'transition-opacity'} aria-busy={pending}>
+            <GroupSynteny variants={data.variants} colorOf={colorOf} groupId={id} />
+          </div>
           <p className="text-xs text-muted-foreground">
             Each row is one arrangement variant, drawn to scale and aligned on the mcr (red). Arrow direction is the gene
             strand and genes are labelled where they fit; hover a gene for its full product and distance from the mcr.
