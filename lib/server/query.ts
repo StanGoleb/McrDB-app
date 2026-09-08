@@ -125,8 +125,8 @@ function compileOne(c: Condition, params: any[], unknown: string[]): string | nu
     return null
   }
 
-  // IS NOT TRUE (not plain NOT) so rows where the column is NULL — an unknown
-  // host, year, etc. — are included in the complement, matching what a user
+  // IS NOT TRUE (not plain NOT) so rows where the column is NULL - an unknown
+  // host, year, etc. - are included in the complement, matching what a user
   // means by "NOT X" in a search UI.
   if (sql && c.negate) sql = `(${sql}) IS NOT TRUE`
   return sql
@@ -188,7 +188,7 @@ export function parseSmartQuery(input: string): Condition[] {
   const conds: Condition[] = []
   let nextConn: Connector = 'AND'
   let nextNeg = false
-  // NOTE: the bare-word alternative must not exclude any leading letters — the
+  // NOTE: the bare-word alternative must not exclude any leading letters - the
   // AND/OR/NOT alternatives are tried first, so words like "Australia" or
   // "Ovis" are only reached here when they are not a bare connector.
   const re = /\[([A-Za-z_]+)\]\s*([^[]+?)(?=(\[[A-Za-z_]+\])|\bAND\b|\bOR\b|\bNOT\b|$)|([A-Za-z_]+):("[^"]+"|\S+)|\bAND\b|\bOR\b|\bNOT\b|([^[\s][^[]*?)(?=(\[[A-Za-z_]+\])|\bAND\b|\bOR\b|\bNOT\b|$)/g

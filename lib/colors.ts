@@ -84,8 +84,8 @@ export function familyColors(clusterIds: Iterable<string>): Record<string, strin
 
   // More families than colours. Rather than repeat a colour exactly, the extras
   // take the same hues a shade darker, then a shade lighter, which carries about
-  // a tenth of groups — the union runs to 41 families at the ninetieth
-  // percentile and 122 at the worst — without a second family looking identical
+  // a tenth of groups - the union runs to 41 families at the ninetieth
+  // percentile and 122 at the worst - without a second family looking identical
   // to the first. Assignment stays a function of the sorted union alone, so it
   // holds still across identity levels like everything above it.
   overflow.forEach((id, i) => {

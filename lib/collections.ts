@@ -1,5 +1,5 @@
 // Client-side persistence for user "collections" (named, saved sets of protein
-// ids). Stored in localStorage — the previous cookie store capped at ~4 KB, so
+// ids). Stored in localStorage - the previous cookie store capped at ~4 KB, so
 // once a few hundred ids accumulated across several searches the browser
 // silently dropped the ENTIRE cookie, losing every collection. localStorage
 // gives ~5 MB and is never sent to the server.

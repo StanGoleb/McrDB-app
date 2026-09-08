@@ -15,7 +15,7 @@ python3 curation/normalise_taxonomy.py     ../data/proteins.sqlite
 python3 curation/clamp_coverage.py         ../data/proteins.sqlite
 ```
 
-`genomes.sqlite`, in this order — **`complete_mcr_loci.py` first**, because the
+`genomes.sqlite`, in this order - **`complete_mcr_loci.py` first**, because the
 two that follow place their window on an mcr gene with coordinates and that
 script is what supplies the missing ones. Run out of order they silently produce
 a smaller table, skipping those contigs rather than reporting them:
@@ -55,7 +55,7 @@ cd .. && MCRDB_HOST_DATA_DIR=$PWD/data docker compose -f app/docker-compose.yml 
 | `rebuild_contig_cds.py` | genomes | rebuilds the windowed CDS table the gene maps are drawn from |
 | `load_neighbourhood_groups.py` | genomes | loads the grouping: `contig_group`, `contig_variant`, `group_variant_genes` |
 | `load_gene_clusters.py` | genomes | attaches the four clustering levels (`cluster90/80/70/60`) used to colour the neighbourhood drawings |
-| `fix_mcr_extent.py` | genomes | 314 of 5,842 mcr rows in `group_variant_genes` carry the contig's extent instead of the gene's — the GenBank source feature taken for the CDS — which draws as a bar across the whole neighbourhood. Rewrites them from `contig_cds`, where the coordinates are right; 260 match, the remaining 54 have no CDS to match and the drawing marks them as unmeasured |
+| `fix_mcr_extent.py` | genomes | 314 of 5,842 mcr rows in `group_variant_genes` carry the contig's extent instead of the gene's - the GenBank source feature taken for the CDS - which draws as a bar across the whole neighbourhood. Rewrites them from `contig_cds`, where the coordinates are right; 260 match, the remaining 54 have no CDS to match and the drawing marks them as unmeasured |
 | `load_islands.py` | genomes | loads island calls from the pipeline TSV |
 | `dedupe_tncomp_elements.py` | genomes | each contig's TnComp list arrives with every call repeated three times: 6,375,978 entries to 2,123,715. Removes nothing on a clean database. Run `VACUUM` afterwards to release ~550 MB. `mge_elements` is unaffected |
 | `build_mmseqs_best_hits.py` | mmseqs_index | one row per family, subfamily and target with the best identity and coverage. The table view reads these; computing them live aggregates up to 3.9 million rows per family and blocks the process for over a second. Requests that set a threshold still aggregate the raw table, because filtering first can change which hit is best |

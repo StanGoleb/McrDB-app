@@ -1,7 +1,7 @@
 # Deployment (Docker)
 
 The app is a single Next.js service (frontend + API routes) reading three
-read-only SQLite databases. Databases are **not** part of the image — they are
+read-only SQLite databases. Databases are **not** part of the image - they are
 mounted as a read-only volume.
 
 ## Architecture
@@ -14,7 +14,7 @@ HPC pipeline (SERWER_HPC2/jobs)  ──rsync──▶  /srv/mcrdb/data on the se
 ```
 
 Run Docker inside a **Proxmox KVM VM** (recommended). Proxmox VE does not run
-Docker/OCI containers natively — it manages LXC and KVM only. Docker-in-LXC
+Docker/OCI containers natively - it manages LXC and KVM only. Docker-in-LXC
 works but is unofficial and fragile with storage drivers; prefer a VM.
 
 ## 1. Ship the databases to the server
@@ -99,7 +99,7 @@ front for TLS and a domain when going public.
 ## Notes
 
 - **DB path** is set by `MCRDB_DATA_DIR` (container: `/data`). Without it the
-  app falls back to `public/data/api`, which is empty in the repo — for local
+  app falls back to `public/data/api`, which is empty in the repo - for local
   `npm run dev` set `MCRDB_DATA_DIR=/path/to/data` in `.env` (see
   `.env.example`).
 - **API protection**: `middleware.ts` restricts `/api/*` to same-origin browser

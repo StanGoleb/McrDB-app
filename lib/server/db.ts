@@ -13,7 +13,7 @@ import fs from 'fs'
 // Shared, lazily-opened read-only SQLite connections.
 //
 // better-sqlite3 is fully synchronous, so within Node's single-threaded event
-// loop queries against one connection are serialized — a cached connection per
+// loop queries against one connection are serialized - a cached connection per
 // database file is both safe and recommended. Opening a brand new connection on
 // every request (the old pattern) re-parses the file header and any journal on
 // each call and leaks a handle whenever an error is thrown before close().
@@ -23,7 +23,7 @@ import fs from 'fs'
 export type DbName = 'proteins' | 'genomes' | 'mmseqs_index'
 
 // Directory holding the SQLite databases. Configurable via MCRDB_DATA_DIR so the
-// data can live outside the repo / outside `public/` — e.g. a read-only volume
+// data can live outside the repo / outside `public/` - e.g. a read-only volume
 // mounted into the Docker container at /data. Falls back to the in-repo
 // `public/data/api` for local development.
 const DATA_DIR = process.env.MCRDB_DATA_DIR

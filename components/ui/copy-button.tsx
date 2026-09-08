@@ -79,7 +79,7 @@ export function CopyButton({
       type="button"
       onClick={onClick}
       aria-live="polite"
-      title={state === "failed" ? "Could not reach the clipboard — select the text and copy it by hand" : (title ?? label)}
+      title={state === "failed" ? "Could not reach the clipboard - select the text and copy it by hand" : (title ?? label)}
       className={cn(
         "inline-flex items-center justify-center gap-1 rounded border border-border px-2 py-1 text-xs transition-colors",
         state === "copied" && "border-green-600/40 text-green-700 dark:text-green-400",

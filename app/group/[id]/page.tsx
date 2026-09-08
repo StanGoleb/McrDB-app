@@ -97,7 +97,7 @@ export default function GroupPage() {
           <p className="text-xs text-muted-foreground">
             Each row is one arrangement variant, drawn to scale and aligned on the mcr (red). Arrow direction is the
             gene strand; hover a gene for its product and distance from the mcr. The contig count links to every contig
-            carrying that arrangement — the named one is just the locus the row was drawn from.
+            carrying that arrangement - the named one is just the locus the row was drawn from.
           </p>
         </section>
       )}
