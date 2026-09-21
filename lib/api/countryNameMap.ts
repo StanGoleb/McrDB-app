@@ -23,3 +23,12 @@ export const COUNTRY_NAME_MAP: Record<string, string | null> = {
   'not provided': null,
   'missing': null,
 }
+
+/** Raw `src_country` spellings drawn under one map name: the name itself plus
+ * every synonym or territory folded into it above. Used to turn a click on the
+ * map into the equivalent country filter of the protein table. */
+export function rawCountriesFor(mapName: string): string[] {
+  const raw = [mapName]
+  for (const [k, v] of Object.entries(COUNTRY_NAME_MAP)) if (v === mapName && k !== mapName) raw.push(k)
+  return raw
+}

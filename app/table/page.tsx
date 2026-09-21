@@ -110,6 +110,7 @@ export default function TablePage() {
       const f = sp.get('family')
       const s = sp.get('subfamily')
       const h = sp.get('host')
+      const co = sp.get('country')
       const col = sp.get('collection')
 
       // ?accession=WP_… lands here from a protein page, where a RefSeq accession
@@ -140,6 +141,7 @@ export default function TablePage() {
         ? (s ? s.split(',').map((x) => x.trim()).filter(Boolean) : [])
         : (persisted?.subfamilies ?? [])
       const hosts = h ? h.split(',').map((x) => x.trim()).filter(Boolean) : (persisted?.hosts ?? [])
+      const countries = co ? co.split(',').map((x) => x.trim()).filter(Boolean) : (persisted?.countries ?? [])
 
       setFilters((prev) => {
         const pident = persisted?.pidentMin ?? prev.pidentMin ?? DEFAULT_PIDENT_MIN
@@ -151,7 +153,7 @@ export default function TablePage() {
         const environments = persisted?.environments ?? prev.environments ?? []
         const yearMin = persisted?.yearMin ?? prev.yearMin ?? null
         const yearMax = persisted?.yearMax ?? prev.yearMax ?? null
-        const base = { ...prev, families: fams, subfamilies: subs, hosts, environments, yearMin, yearMax, pidentMin: pident, qcovMin: qcov, annotatedOnly: annotated, similarityEnabled: similarity }
+        const base = { ...prev, families: fams, subfamilies: subs, hosts, countries, environments, yearMin, yearMax, pidentMin: pident, qcovMin: qcov, annotatedOnly: annotated, similarityEnabled: similarity }
         // If a collection id is present, show exactly its saved ids. A collection
         // is an explicit set of records, so clear any lineage/host filter that
         // would otherwise route the fetch through the family/subfamily path and
@@ -784,7 +786,7 @@ export default function TablePage() {
           <AccordionItem value="map">
             <AccordionTrigger className="rounded-md border border-primary/20 bg-card px-3 py-1">Map</AccordionTrigger>
             <AccordionContent className="bg-card rounded border border-primary/20 p-3">
-              <MapWrapper families={filters.families ?? []} subfamilies={filters.subfamilies ?? []} />
+              <MapWrapper families={filters.families ?? []} subfamilies={filters.subfamilies ?? []} onCountryClick={(countries) => handleApplyFilters({ countries })} />
             </AccordionContent>
           </AccordionItem>
         </Accordion>
@@ -823,6 +825,7 @@ export default function TablePage() {
                 initialFamilies={filters.families}
                 initialSubfamilies={filters.subfamilies}
                 initialHosts={filters.hosts}
+                initialCountries={filters.countries}
                 initialEnvironments={filters.environments}
                 initialYearMin={filters.yearMin}
                 initialYearMax={filters.yearMax}

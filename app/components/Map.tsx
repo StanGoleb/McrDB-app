@@ -20,6 +20,8 @@ type MapProps = {
   /** Sample points (BioSample lat_lon) for the timeline; drawn up to `year`. */
   points?: TimelinePoint[] | null
   year?: number | null
+  /** Called with the map's country name when a country with records is clicked. */
+  onCountryClick?: (name: string) => void
 }
 
 const DOT_BASE: L.CircleMarkerOptions = { stroke: false, fillColor: '#e11d48', fillOpacity: 0.4, interactive: true }
@@ -92,8 +94,13 @@ function getCountryKey(feature?: Feature): string | null {
   return feature.properties.ADMIN ?? feature.properties.name ?? null
 }
 
-export default function WorldMap({ counts, breakdown = {}, breakdownBy = 'family', showBreakdown = false, scaleMax = null, points = null, year = null }: MapProps) {
+export default function WorldMap({ counts, breakdown = {}, breakdownBy = 'family', showBreakdown = false, scaleMax = null, points = null, year = null, onCountryClick }: MapProps) {
   const geoJsonRef = useRef<L.GeoJSON<any>>(null)
+  // The click handler is bound once per layer, so it reads the latest counts and
+  // callback through refs (updated after render) rather than the values it closed over.
+  const countsRef = useRef(counts)
+  const clickRef = useRef(onCountryClick)
+  useEffect(() => { countsRef.current = counts; clickRef.current = onCountryClick }, [counts, onCountryClick])
 
   // The country geometry is ~14 MB, so it is fetched from public/ at runtime
   // (and browser-cached) instead of being compiled into the JS bundle.
@@ -130,6 +137,7 @@ export default function WorldMap({ counts, breakdown = {}, breakdownBy = 'family
 
   function tooltipHtml(key: string | null, value: number): string {
     let html = `<strong>${key}</strong><br/>Total: ${value}`
+    if (onCountryClick && value > 0) html += `<br/><span style="opacity:.65">click to open these records</span>`
     if (showBreakdown && key && value > 0) {
       const parts = breakdown[key]
       if (parts) {
@@ -154,6 +162,10 @@ export default function WorldMap({ counts, breakdown = {}, breakdownBy = 'family
     layer.on({
       mouseover: function (e) { layer.openTooltip((e as any).latlng); layer.setStyle({ weight: 2, fillOpacity: 1 }) },
       mouseout: function () { layer.closeTooltip(); layer.setStyle({ weight: 0.5, fillOpacity: 0.8 }) },
+      click: function () {
+        const n = key ? countsRef.current[key] ?? 0 : 0
+        if (key && n > 0) clickRef.current?.(key)
+      },
     })
   }
 

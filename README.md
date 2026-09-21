@@ -24,7 +24,7 @@ The application reads four files, about 7.7 GB in total:
 | `mmseqs_index.sqlite` | 2.9 GB | precomputed protein-to-protein hits, used by the protein table |
 | `mcrdb_proteins.fasta` | 18 MB | all mcr protein sequences, used by the sequence search |
 
-Download them from the Zenodo record, [doi:10.5281/zenodo.22870200](https://doi.org/10.5281/zenodo.22870200),
+Download them from the Zenodo record, [doi:10.5281/zenodo.22870199](https://doi.org/10.5281/zenodo.22870199),
 which also holds `mcrdb-data.sha256` for verification:
 
 ```bash

@@ -3,8 +3,9 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
+import { useRouter } from 'next/navigation'
 import { Play, Pause } from 'lucide-react'
-import { COUNTRY_NAME_MAP } from '@/lib/api/countryNameMap'
+import { COUNTRY_NAME_MAP, rawCountriesFor } from '@/lib/api/countryNameMap'
 import type { TimelinePoint } from './Map'
 
 const WorldMap = dynamic(() => import('./Map'), { ssr: false })
@@ -12,6 +13,10 @@ const WorldMap = dynamic(() => import('./Map'), { ssr: false })
 type MapWrapperProps = {
   families?: string[] | null
   subfamilies?: string[] | null
+  /** Receives the raw `src_country` values behind a clicked country. Without it
+   * the wrapper opens the protein table filtered to that country (and to the
+   * families/subfamilies it was given). */
+  onCountryClick?: (countries: string[]) => void
 }
 
 type CountryBreakdown = { total: number; parts: Record<string, number> }
@@ -28,8 +33,9 @@ function normalizeCountry(raw: string): string {
   return COUNTRY_NAME_MAP[raw] ?? raw
 }
 
-export default function MapWrapper({ families = null, subfamilies = null }: MapWrapperProps) {
+export default function MapWrapper({ families = null, subfamilies = null, onCountryClick }: MapWrapperProps) {
   const [mode, setMode] = useState<'total' | 'timeline'>('total')
+  const router = useRouter()
 
   // total mode
   const [counts, setCounts] = useState<Record<string, number>>({})
@@ -46,6 +52,16 @@ export default function MapWrapper({ families = null, subfamilies = null }: MapW
 
   const famKey = (families ?? []).join(',')
   const subKey = (subfamilies ?? []).join(',')
+
+  const handleCountry = (name: string) => {
+    const raw = rawCountriesFor(name)
+    if (onCountryClick) { onCountryClick(raw); return }
+    const p = new URLSearchParams()
+    p.set('country', raw.join(','))
+    if (famKey) p.set('family', famKey)
+    if (subKey) p.set('subfamily', subKey)
+    router.push(`/table?${p.toString()}`)
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -219,7 +235,7 @@ export default function MapWrapper({ families = null, subfamilies = null }: MapW
           loading ? (
             <div className="flex items-center justify-center h-full"><p className="text-lg">Loading map data...</p></div>
           ) : (
-            <WorldMap counts={counts} breakdown={breakdown} breakdownBy={breakdownBy} showBreakdown={showBreakdown} />
+            <WorldMap counts={counts} breakdown={breakdown} breakdownBy={breakdownBy} showBreakdown={showBreakdown} onCountryClick={handleCountry} />
           )
         ) : tlLoading || !timelineReady ? (
           <div className="flex items-center justify-center h-full"><p className="text-lg">Loading timeline…</p></div>
@@ -230,6 +246,7 @@ export default function MapWrapper({ families = null, subfamilies = null }: MapW
             scaleMax={frames!.finalMax}
             points={tl!.points}
             year={year}
+            onCountryClick={handleCountry}
           />
         )}
       </div>

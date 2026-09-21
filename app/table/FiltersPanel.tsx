@@ -33,6 +33,7 @@ type Props = {
   initialFamilies?: string[] | null
   initialSubfamilies?: string[] | null
   initialHosts?: string[] | null
+  initialCountries?: string[] | null
   initialEnvironments?: string[] | null
   initialYearMin?: number | null
   initialYearMax?: number | null
@@ -69,7 +70,7 @@ const ANNOTATION_OPTIONS = [
   { value: 'candidate', label: 'Candidate', example: 'mcr?', hint: 'The source does not call it mcr; it was found by the reference search.' },
 ]
 
-export default function FiltersPanel({ initialFamilies = null, initialSubfamilies = null, initialHosts = null, initialEnvironments = null, initialYearMin = null, initialYearMax = null, initialAnnotatedOnly = true, initialSimilarityEnabled = false, initialPidentMin = DEFAULT_PIDENT_MIN, initialQcovMin = DEFAULT_QCOV_MIN, onApplyAction }: Props) {
+export default function FiltersPanel({ initialFamilies = null, initialSubfamilies = null, initialHosts = null, initialCountries = null, initialEnvironments = null, initialYearMin = null, initialYearMax = null, initialAnnotatedOnly = true, initialSimilarityEnabled = false, initialPidentMin = DEFAULT_PIDENT_MIN, initialQcovMin = DEFAULT_QCOV_MIN, onApplyAction }: Props) {
   const [indexMap, setIndexMap] = useState<Record<string, string[]>>({})
   const [families, setFamilies] = useState<string[]>([])
   const [selectedFamilies, setSelectedFamilies] = useState<string[]>(initialFamilies ?? [])
@@ -83,7 +84,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
   const [speciesList, setSpeciesList] = useState<Facet[]>([])
   const [selectedSpecies, setSelectedSpecies] = useState<string[]>([])
   const [countries, setCountries] = useState<Facet[]>([])
-  const [selectedCountries, setSelectedCountries] = useState<string[]>([])
+  const [selectedCountries, setSelectedCountries] = useState<string[]>(initialCountries ?? [])
   const [locations, setLocations] = useState<Facet[]>([])
   const [selectedLocations, setSelectedLocations] = useState<string[]>([])
   const [replicons, setReplicons] = useState<Facet[]>([])
@@ -217,11 +218,13 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
   const initFamiliesKey = (initialFamilies ?? []).join('|')
   const initSubfamiliesKey = (initialSubfamilies ?? []).join('|')
   const initHostsKey = (initialHosts ?? []).join('|')
+  const initCountriesKey = (initialCountries ?? []).join('|')
   const initEnvironmentsKey = (initialEnvironments ?? []).join('|')
   useEffect(() => {
     setSelectedFamilies(initialFamilies ?? [])
     setSelectedSubfamilies(initialSubfamilies ?? [])
     setSelectedHosts(initialHosts ?? [])
+    setSelectedCountries(initialCountries ?? [])
     setSelectedEnvironments(initialEnvironments ?? [])
     setYearMin(initialYearMin ?? null)
     setYearMax(initialYearMax ?? null)
@@ -230,7 +233,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
     setPidentMin(initialPidentMin)
     setQcovMin(initialQcovMin)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initFamiliesKey, initSubfamiliesKey, initHostsKey, initEnvironmentsKey, initialYearMin, initialYearMax, initialAnnotatedOnly, initialSimilarityEnabled, initialPidentMin, initialQcovMin])
+  }, [initFamiliesKey, initSubfamiliesKey, initHostsKey, initCountriesKey, initEnvironmentsKey, initialYearMin, initialYearMax, initialAnnotatedOnly, initialSimilarityEnabled, initialPidentMin, initialQcovMin])
 
   // when family/subfamily selection changes, fetch slider defaults
   useEffect(() => {
