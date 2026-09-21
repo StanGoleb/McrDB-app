@@ -5,6 +5,8 @@ genomic context: the protein records, the contigs that carry them, the genes aro
 each locus and the similarity groups those neighbourhoods fall into. Includes a
 protein sequence search against the whole set.
 
+The demo version is avaialble at [](https://mcrdb.goleb.dev)
+
 The databases it serves are built separately by the
 [McrDB-pipeline](https://github.com/StanGoleb/McrDB-pipeline) and are not in this
 repository.
