@@ -1,75 +1,93 @@
 # MCRDB
 
-A database and browser for **mcr** genes (mobile colistin resistance): curated protein
-records, their genomic context, and tools for comparing the genetic neighbourhoods in
-which mcr occurs.
+Web application for browsing **mcr** genes (mobile colistin resistance) and their
+genomic context: the protein records, the contigs that carry them, the genes around
+each locus and the similarity groups those neighbourhoods fall into. Includes a
+protein sequence search against the whole set.
 
-This repository holds the web application. The analysis pipeline that builds the
-databases runs separately on an HPC cluster and is not part of it.
-
-## What it does
-
-**Protein records.** A curated table of mcr proteins with source metadata (organism,
-host, geography, collection date), the depositor's family/subfamily annotation and
-MCRDB's own closest-reference call from an MMseqs2 search. Filtering, typed and
-structured search (`AND` / `OR` / `NOT`), column selection, CSV export and user-defined
-collections.
-
-**Genomes.** Assemblies and contigs carrying mcr, with per-gene hits from AMRFinderPlus
-(antibiotic resistance), MetHMM (metal resistance), geNomad (plasmid / chromosome /
-virus), MOB-suite (mobility) and transposon detection. Every contig gets an interactive,
-to-scale gene map of its mcr neighbourhood.
-
-**Gene neighbourhoods.** The genes flanking each mcr were clustered by *sequence*
-(MMseqs2 orthologue clustering), the loci grouped into similarity groups, and each group
-is rendered as a to-scale arrangement comparison, so related but non-identical genetic
-contexts can be traced from any contig.
-
-**Sequence search.** Paste a protein sequence to align it against the curated set with
-MMseqs2, one query at a time.
-
-**Comparative analysis.** Pairwise identity matrices between mcr reference prototypes at
-family and subfamily level, contig-length distributions and family co-occurrence.
+The databases it serves are built separately by the
+[McrDB-pipeline](https://github.com/StanGoleb/McrDB-pipeline) and are not in this
+repository.
 
 ## Running it
 
-The application is containerised and expects the databases to be mounted read-only.
+### 1. Get the data
+
+The application reads four files, about 7.7 GB in total:
+
+| File | Size | Contents |
+|---|---|---|
+| `proteins.sqlite` | 78 MB | one record per mcr locus: annotation, closest reference, host, environment, country, date |
+| `genomes.sqlite` | 4.8 GB | contigs carrying mcr, surrounding genes, plasmid and replicon typing, mobile elements, islands, neighbourhood groups |
+| `mmseqs_index.sqlite` | 2.9 GB | precomputed protein-to-protein hits, used by the protein table |
+| `mcrdb_proteins.fasta` | 18 MB | all mcr protein sequences, used by the sequence search |
+
+Download them from the Zenodo record, [doi:10.5281/zenodo.22870200](https://doi.org/10.5281/zenodo.22870200),
+which also holds `mcrdb-data.sha256` for verification:
 
 ```bash
-cp .env.example .env          # set MCRDB_HOST_DATA_DIR to your data directory
+mkdir -p /srv/mcrdb/data && cd /srv/mcrdb/data
+# download the five files from the record into this directory, then
+sha256sum -c mcrdb-data.sha256
+```
+
+Put all four in one directory. The path to that directory is the only
+configuration the application needs.
+
+If you built the databases yourself with the pipeline instead of downloading them,
+they still need the indexes and the curation step described in
+[DEPLOY.md](DEPLOY.md) before they are served.
+
+### 2. Run with Docker
+
+```bash
+git clone https://github.com/StanGoleb/McrDB-app.git && cd McrDB-app
+cp .env.example .env            # set MCRDB_HOST_DATA_DIR to the data directory
 docker compose build
 docker compose up -d
 ```
 
-It listens on port 3000.
+Open `http://localhost:3000`. The data directory is mounted read-only into the
+container; the image itself holds no data. `docker compose logs -f mcrdb` shows
+startup and any missing-file errors.
 
-### Data
+To put it behind a domain with HTTPS, place a reverse proxy (Caddy, nginx) in
+front of port 3000. Resource ceilings for the container are set in
+`docker-compose.yml`.
 
-The databases are **not** in this repository (they are several gigabytes). Place the
-following in the directory referenced by `MCRDB_HOST_DATA_DIR`:
+### 3. Run without Docker
 
-| File | Contents |
-|---|---|
-| `proteins.sqlite` | curated mcr protein records |
-| `genomes.sqlite` | assemblies, contigs, gene hits, neighbourhood groups |
-| `mmseqs_index.sqlite` | precomputed MMseqs2 hits |
-| `mcrdb_proteins.fasta` | all mcr protein sequences, for local BLAST or MMseqs2 |
+Requires Node.js 22 or newer and the `mmseqs` binary on `PATH` (the sequence
+search spawns it).
 
-All of these are served from the application's Downloads page.
+```bash
+npm ci
+echo 'MCRDB_DATA_DIR=/srv/mcrdb/data' > .env
+npm run dev                      # development server on :3000
+```
 
-## Notes on the API
+This is for development. For a production server use the Docker image: the
+project builds a standalone bundle, which `next start` does not serve.
 
-`/api/*` is restricted to same-origin requests (see `middleware.ts`): the interface works
-normally while the endpoints are not exposed for bulk external use. Bulk access is
-intended through the Downloads page, which serves whole-database bundles, a CSV of the
-protein table and a FASTA of all sequences.
+### 4. Update the data
+
+Replace the files in the data directory and restart the container
+(`docker compose restart`). The databases are opened read-only and cached for the
+life of the process, so a running server keeps serving the old files until it is
+restarted.
+
+## API
+
+`/api/*` answers only requests coming from the application's own pages
+(`middleware.ts`). It is not a public API; bulk access is through the Downloads
+page and the Zenodo record.
 
 ## Stack
 
-Next.js 16 (App Router) and React 19, Tailwind CSS v4 with shadcn/ui, TanStack Table,
-better-sqlite3 for read-only database access, MMseqs2 for sequence search, in a
-standalone Docker image.
+Next.js 16 (App Router), React 19, Tailwind CSS 4, TanStack Table, better-sqlite3
+(read-only), MMseqs2, packaged as a standalone Docker image.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The licence covers the application code; the data
+carry their own licence on Zenodo.
