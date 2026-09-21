@@ -1,7 +1,5 @@
 import { NextResponse } from 'next/server'
 import { serverError } from '@/lib/server/errors'
-import fs from 'node:fs'
-import path from 'node:path'
 import { getDb } from '@/lib/server/db'
 import { clusterLevel, clusterColumn } from '@/lib/server/clusterLevel'
 import { familyColors } from '@/lib/colors'
@@ -80,9 +78,6 @@ export async function GET(_request: Request, context: any) {
       .get(id) as { contigs: number; variants: number } | undefined
     const totalContigs = Number(totals?.contigs ?? 0) || variants.reduce((s, v) => s + v.size, 0)
     const totalVariants = Number(totals?.variants ?? 0) || variants.length
-    // Whether a rendered clinker comparison figure exists for this group (same
-    // location the /api/clinker/[group] route serves from).
-    const hasClinker = fs.existsSync(path.join(process.env.MCRDB_DATA_DIR || '/data', 'clinker_groups', `g${id}.html`))
 
     // Colours are keyed on what a family CONTAINS, not on what MMseqs called it.
     //
@@ -122,7 +117,7 @@ export async function GET(_request: Request, context: any) {
     const colors: Record<string, string> = {}
     for (const [cluster, key] of keyOf[clusterColumn(level)]) colors[cluster] = byKey[key]
 
-    return NextResponse.json({ groupId: id, level, variants, columns, colors, totalContigs, totalVariants, hasClinker })
+    return NextResponse.json({ groupId: id, level, variants, columns, colors, totalContigs, totalVariants })
   } catch (err: any) {
     return serverError('group/[id]', err)
   }

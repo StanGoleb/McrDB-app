@@ -18,7 +18,7 @@ type Column = { cluster: string; label: string; median: number; isMcr: boolean }
 export default function GroupPage() {
   const params = useParams()
   const id = String(params?.id ?? '')
-  const [data, setData] = React.useState<{ variants: Variant[]; columns: Column[]; colors: Record<string, string>; totalContigs: number; totalVariants: number; hasClinker?: boolean } | null>(null)
+  const [data, setData] = React.useState<{ variants: Variant[]; columns: Column[]; colors: Record<string, string>; totalContigs: number; totalVariants: number } | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [level, setLevel] = React.useState<ClusterLevel>(DEFAULT_CLUSTER_LEVEL)
 
@@ -65,20 +65,6 @@ export default function GroupPage() {
               : ''}
             . All variants share most of their flanking genes (grouped by gene families clustered by sequence, not
             annotation text); the differences between rows are the point.
-            {data.hasClinker && (
-              <>
-                {' '}
-                <a
-                  href={`/api/clinker/${id}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-medium text-primary underline-offset-4 hover:underline"
-                >
-                  Open the interactive clinker alignment
-                </a>{' '}
-                for the sequence-level comparison of this group&apos;s representative loci.
-              </>
-            )}
           </p>
         )}
       </div>

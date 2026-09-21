@@ -39,11 +39,6 @@ export function middleware(req: NextRequest) {
   if (!pathname.startsWith('/api/')) return NextResponse.next()
   if (GUARD_OFF) return NextResponse.next()
 
-  // Clinker comparison figures are static, self-contained HTML meant to be opened
-  // and shared directly (new tab / pasted URL), so they are exempt from the
-  // same-origin guard.
-  if (pathname.startsWith('/api/clinker/')) return NextResponse.next()
-
   // Trusted-key bypass for the maintainer's own scripts.
   const key = req.headers.get('x-api-key') || ''
   if (key && KEYS.includes(key)) return NextResponse.next()

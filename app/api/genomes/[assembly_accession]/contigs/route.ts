@@ -1,20 +1,6 @@
 import { NextResponse } from 'next/server'
 import { serverError } from '@/lib/server/errors'
-import fs from 'node:fs'
-import path from 'node:path'
 import { getDb, withEggnog } from '@/lib/server/db'
-
-// Group ids that have a precomputed clinker comparison figure (read once).
-const CLINKER_DIR = path.join(process.env.MCRDB_DATA_DIR || '/data', 'clinker_groups')
-let clinkerGroups: Set<string> | null = null
-function hasClinker(groupId: number | null): boolean {
-  if (groupId == null) return false
-  if (clinkerGroups == null) {
-    try { clinkerGroups = new Set(fs.readdirSync(CLINKER_DIR).filter((f) => f.endsWith('.html')).map((f) => f.slice(1, -5))) }
-    catch { clinkerGroups = new Set() }
-  }
-  return clinkerGroups.has(String(groupId))
-}
 
 // Returns all contigs for an assembly together with the hits (genes) found
 // on each contig. Contigs are ordered so the most informative ones come first
@@ -263,7 +249,7 @@ export async function GET(_request: Request, context: any) {
       else cdsByNuc.set(r.nuc_core, [r])
     }
 
-    // Neighbourhood similarity group per contig (for the clinker comparison link).
+    // Neighbourhood similarity group per contig.
     const groupRows = db.prepare('SELECT contig, group_id FROM contig_group WHERE assembly = ?').all(assemblyAcc) as Array<{ contig: string; group_id: number }>
     const groupByNuc = new Map(groupRows.map((r) => [r.contig, r.group_id]))
 
@@ -320,7 +306,6 @@ export async function GET(_request: Request, context: any) {
         ...rest,
         neighborhood_group: groupId,
         islands: islandsByNuc.get(c.nuc_core as string) ?? [],
-        has_clinker: hasClinker(groupId),
         mge_elements: parseElements(mge_elements),
         tncomp_elements: parseElements(tncomp_elements),
         hits: [...baseHits, ...cds],

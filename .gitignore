@@ -59,7 +59,3 @@ public/data/api/*.sqlite
 # python bytecode cache
 __pycache__/
 *.pyc
-
-# generated comparison figures (served from the data volume, not the repo)
-public/clinker_neighborhoods.html
-public/clinker_groups/

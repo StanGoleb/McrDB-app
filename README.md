@@ -54,7 +54,6 @@ following in the directory referenced by `MCRDB_HOST_DATA_DIR`:
 | `genomes.sqlite` | assemblies, contigs, gene hits, neighbourhood groups |
 | `mmseqs_index.sqlite` | precomputed MMseqs2 hits |
 | `mcrdb_proteins.fasta` | all mcr protein sequences, for local BLAST or MMseqs2 |
-| `clinker_groups/` | precomputed per-group comparison figures (optional) |
 
 All of these are served from the application's Downloads page.
 

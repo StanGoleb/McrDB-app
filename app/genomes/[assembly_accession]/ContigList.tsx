@@ -93,7 +93,6 @@ export type ContigWithHits = {
   tncomp_elements: TncompElement[]
   neighborhood_group: number | null
   islands: IslandSpan[]
-  has_clinker: boolean
   hits: ContigHit[]
 }
 
@@ -292,7 +291,7 @@ type MapFeature = {
 // the track to zoom into a bp range; a ruler shows positions and hovering a
 // feature shows its details. Only annotated genes are ingested, so the window
 // is the "annotated footprint", not the full contig (true length is not stored).
-function GeneMap({ hits, mge, tncomp, contigLength, neighborhood, islands }: { hits: ContigHit[]; mge: MgeElement[]; tncomp: TncompElement[]; contigLength?: number | null; neighborhood?: { key: string; groupId: number | null; hasClinker: boolean } | null; islands?: IslandSpan[] }) {
+function GeneMap({ hits, mge, tncomp, contigLength, neighborhood, islands }: { hits: ContigHit[]; mge: MgeElement[]; tncomp: TncompElement[]; contigLength?: number | null; neighborhood?: { key: string; groupId: number | null } | null; islands?: IslandSpan[] }) {
   const features = React.useMemo<MapFeature[]>(() => {
     const out: MapFeature[] = []
     for (const h of hits) {
@@ -476,17 +475,6 @@ function GeneMap({ hits, mge, tncomp, contigLength, neighborhood, islands }: { h
               <Link href={`/group/${neighborhood.groupId}`} className="font-medium text-primary underline-offset-4 hover:underline">
                 See the contigs sharing this neighbourhood
               </Link>
-            )}
-            {neighborhood.groupId != null && neighborhood.hasClinker && (
-              <a
-                href={`/api/clinker/${neighborhood.groupId}`}
-                target="_blank"
-                rel="noreferrer"
-                className="font-medium text-primary underline-offset-4 hover:underline"
-                title="Sequence-level alignment of this group's representative loci (opens in a new tab)"
-              >
-                clinker alignment 
-              </a>
             )}
           </span>
         </div>
@@ -751,7 +739,7 @@ export default function ContigList({
             </AccordionTrigger>
 
             <AccordionContent className="border-t bg-background/40 px-3 pb-3 pt-3">
-              <GeneMap hits={c.hits} mge={c.mge_elements} tncomp={c.tncomp_elements} contigLength={c.length} islands={c.islands} neighborhood={contigHasMcr ? { key: c.nuc_core ?? c.contig_id, groupId: c.neighborhood_group ?? null, hasClinker: !!c.has_clinker } : null} />
+              <GeneMap hits={c.hits} mge={c.mge_elements} tncomp={c.tncomp_elements} contigLength={c.length} islands={c.islands} neighborhood={contigHasMcr ? { key: c.nuc_core ?? c.contig_id, groupId: c.neighborhood_group ?? null } : null} />
 
               {/* Identity: always visible (not inside a collapsible), selectable text. */}
               <div className="mb-3 space-y-1 text-xs">
