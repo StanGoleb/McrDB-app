@@ -12,6 +12,7 @@ take explicit paths.
 python3 curation/apply_date_corrections.py ../data/proteins.sqlite
 python3 curation/add_taxonomy_columns.py   ../data/proteins.sqlite
 python3 curation/normalise_taxonomy.py     ../data/proteins.sqlite
+python3 curation/add_lineage_columns.py    ../data/proteins.sqlite lineage.tsv
 python3 curation/clamp_coverage.py         ../data/proteins.sqlite
 ```
 
@@ -59,3 +60,15 @@ cd .. && MCRDB_HOST_DATA_DIR=$PWD/data docker compose -f app/docker-compose.yml 
 | `load_islands.py` | genomes | loads island calls from the pipeline TSV |
 | `dedupe_tncomp_elements.py` | genomes | each contig's TnComp list arrives with every call repeated three times: 6,375,978 entries to 2,123,715. Removes nothing on a clean database. Run `VACUUM` afterwards to release ~550 MB. `mge_elements` is unaffected |
 | `build_mmseqs_best_hits.py` | mmseqs_index | one row per family, subfamily and target with the best identity and coverage. The table view reads these; computing them live aggregates up to 3.9 million rows per family and blocks the process for over a second. Requests that set a threshold still aggregate the raw table, because filtering first can change which hit is best |
+
+### add_lineage_columns.py
+
+Needs `lineage.tsv`, which `pipeline/jobs/extract_lineage.py` writes off the
+GenBank records on the cluster. Only databases built before stage 06 carried
+the taxid and the lineage need it; a build that has been through the current
+stage 06 already has both columns, and this script is a no-op on it.
+
+It also checks the genus: the deepest real element of a deposited lineage is
+compared with `mcrdb_genus`, which `add_taxonomy_columns.py` split off the
+organism string by a route that never sees the lineage. The two agree on
+29,625 of 29,634 records.
