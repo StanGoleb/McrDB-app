@@ -32,6 +32,7 @@ python3 curation/fix_mcr_extent.py             ../data/genomes.sqlite
 Independent of the above:
 
 ```bash
+python3 curation/add_mobility_column.py     ../data/genomes.sqlite
 python3 curation/load_islands.py            ../data/islands/islands.tsv ../data/genomes.sqlite
 python3 curation/dedupe_tncomp_elements.py  ../data/genomes.sqlite
 python3 curation/build_mmseqs_best_hits.py  ../data/mmseqs_index.sqlite
@@ -72,3 +73,13 @@ It also checks the genus: the deepest real element of a deposited lineage is
 compared with `mcrdb_genus`, which `add_taxonomy_columns.py` split off the
 organism string by a route that never sees the lineage. The two agree on
 29,625 of 29,634 records.
+
+
+### add_mobility_column.py
+
+MOB-suite's own `predicted_mobility` answered `-` for all 34,926 contigs, so
+`mob_predicted_mobility` is NULL throughout. This writes `mcrdb_mobility` from
+the two signatures the same report does fill: relaxase and mate-pair formation
+means conjugative, a relaxase alone means mobilizable, neither means
+non-mobilizable. Stage 25 computes the same column on a fresh build; this is
+for databases built before it did.
