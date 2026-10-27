@@ -14,6 +14,7 @@ python3 curation/add_taxonomy_columns.py   ../data/proteins.sqlite
 python3 curation/normalise_taxonomy.py     ../data/proteins.sqlite
 python3 curation/add_lineage_columns.py    ../data/proteins.sqlite lineage.tsv
 python3 curation/clamp_coverage.py         ../data/proteins.sqlite
+python3 curation/drop_duplicate_records.py ../data/proteins.sqlite
 ```
 
 `genomes.sqlite`, in this order - **`complete_mcr_loci.py` first**, because the
@@ -53,6 +54,7 @@ cd .. && MCRDB_HOST_DATA_DIR=$PWD/data docker compose -f app/docker-compose.yml 
 | `add_taxonomy_columns.py` | proteins | splits `src_organism` into genus and binomial, and indexes them |
 | `normalise_taxonomy.py` | proteins | repairs the 66 records whose organism string does not begin with a genus: recovers the genus where one is present but not first, clears the field where the string names a vector, a metagenome or a taxon above genus rank |
 | `clamp_coverage.py` | proteins | caps reported coverage at 100%. MMseqs2 counts gap columns in the alignment length, so an end-to-end query with an insertion returns just over 100; eight records sat between 100 and 100.75. Alignments untouched |
+| `drop_duplicate_records.py` | proteins | removes the 108 records listed in `duplicate_records.tsv`, each a repeat of an observation already in the database under a stage 04 rule: 102 INSDC twins of RefSeq loci whose start codon RefSeq moved, 5 RefSeqGene copies of a gene already on a genome, 1 locus repeated on two contigs of one assembly. The removed accessions are merged into the cross-references of the record that stays. Rows go from `proteins`, `proteins_genome_link` and `proteins_fts` |
 | `complete_mcr_loci.py` | genomes | gives coordinates to mcr genes that have none, from the full CDS table |
 | `rebuild_contig_cds.py` | genomes | rebuilds the windowed CDS table the gene maps are drawn from |
 | `load_neighbourhood_groups.py` | genomes | loads the grouping: `contig_group`, `contig_variant`, `group_variant_genes` |
