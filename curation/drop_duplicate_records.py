@@ -5,11 +5,18 @@ Each row names a record that repeats an observation already in the database,
 the record that stays for it, and the stage 04 rule that makes it a duplicate:
 
   twin records of one sequence                    102
+  twin records of one assembly                     43
   RefSeqGene copy of a gene already on a genome     5
   repeat across the contigs of one assembly         1
 
-The twins are the INSDC copies of RefSeq loci whose start codon RefSeq moved,
-so the two share the stop codon and differ by a few codons at the start.
+The twins of one sequence are the INSDC copies of RefSeq loci whose start codon
+RefSeq moved, so the two share the stop codon and differ by a few codons at the
+start. The twins of one assembly are the same locus under a RefSeq accession the
+nucleotide core cannot reach, because RefSeq renamed the complete replicon
+(CP... to NC...) or scaffolded the WGS contigs. They are paired on the assembly
+core together with one protein sequence or one shared stop codon, and only where
+the RefSeq copy of the deposit carries every mcr locus the INSDC copy carries,
+so no observation is lost. The list comes from figure_drafts/pairs_insdc_refseq.py.
 
 The removed record's accessions are merged into the cross-reference columns of
 the record that stays, as stage 04 does, so nothing is lost, only collapsed.
