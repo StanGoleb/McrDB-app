@@ -8,8 +8,7 @@ import { getDb, withGenomes } from '@/lib/server/db'
  * is that they agree with what the rest of the site serves.
  *
  * The databases are read-only for the life of the process, so the counts cannot
- * change between requests and are computed once. Several of them scan a
- * three-million-row table, which is cheap once and wasteful on every visit.
+ * change between requests and are computed once, at startup (instrumentation.ts).
  */
 
 export type Overview = {
@@ -23,23 +22,20 @@ export type Overview = {
   }
 }
 
-let cached: Overview | null = null
-
-function compute(): Overview {
+export function computeOverview(): Overview {
   const p = getDb('proteins')
   const g = withGenomes('genomes')
   const one = (db: any, sql: string) => Number((db.prepare(sql).get() as any)?.v ?? 0)
 
   // Resistance and metal-resistance calls on the mcr contigs, in one pass.
   //
-  // No index helps here: the hit table is 8.3 million rows in a 5 GB file and
-  // both columns are mostly NULL, so any form of the test reads the table. What
-  // does help is not reading it twice -- as two counts this was 2.5 seconds and
-  // the first render of the landing page waited for all of it. The scan is
-  // restricted to the mcr contigs because the table covers every contig of
-  // every assembly downloaded, 1.27 million of them, and its total says nothing
-  // about the neighbourhoods the landing page is describing. Both columns hold
-  // a gene name or NULL, never an empty string.
+  // Read from idx_hits_mcr_contig_calls, a partial index holding these two
+  // columns for the mcr contigs only (app/curation/add_summary_indexes.py), so
+  // the count never touches the 8.3 million-row table. It is restricted to the
+  // mcr contigs because the table covers every contig of every assembly
+  // downloaded, and its total says nothing about the neighbourhoods the
+  // landing page is describing. Both columns hold a gene name or NULL, never
+  // an empty string.
   const calls = g.prepare(
     `SELECT SUM(CASE WHEN amr_gene IS NOT NULL THEN 1 ELSE 0 END) AS arg,
             SUM(CASE WHEN metgene_gene IS NOT NULL THEN 1 ELSE 0 END) AS metal
@@ -107,7 +103,12 @@ function compute(): Overview {
   }
 }
 
+// Held on globalThis rather than in a module variable: the landing page and the
+// API route are bundled separately and each gets its own copy of this module,
+// so a module-level cache computed the counts once per bundle.
+const held = globalThis as unknown as { __mcrdbOverview?: Overview }
+
 export function getOverview(): Overview {
-  if (!cached) cached = compute()
-  return cached
+  if (!held.__mcrdbOverview) held.__mcrdbOverview = computeOverview()
+  return held.__mcrdbOverview
 }

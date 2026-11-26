@@ -85,3 +85,17 @@ the two signatures the same report does fill: relaxase and mate-pair formation
 means conjugative, a relaxase alone means mobilizable, neither means
 non-mobilizable. Stage 25 computes the same column on a fresh build; this is
 for databases built before it did.
+
+
+### add_summary_indexes.py
+
+The landing page, the map, the facets and the neighbourhood browser count over
+whole tables. Read from the tables, those counts take between 58 MiB and 1.8 GiB
+of cold reads each; on storage with slow random reads that is tens of seconds,
+during which the synchronous server answers nothing else. This adds one covering
+index per count (six in all, about 1 MiB), so each reads a few MiB instead.
+
+The indexes change no row and every count returns what it returned before. The
+databases carry no planner statistics, so each partial index leads with the
+column its own condition fixes; that is what makes the planner choose it over
+the older single-column index on the same flag. Idempotent.

@@ -30,7 +30,21 @@ const DATA_DIR = process.env.MCRDB_DATA_DIR
   ? path.resolve(process.env.MCRDB_DATA_DIR)
   : path.resolve(process.cwd(), 'public', 'data', 'api')
 
-const cache = new Map<DbName, any>()
+// Held on globalThis rather than in a module variable: Next bundles the pages
+// and the API routes separately, each bundle gets its own copy of this module,
+// and a module-level map opened every database once per bundle.
+const shared = globalThis as unknown as { __mcrdbConnections?: Map<DbName, Db> }
+const cache = (shared.__mcrdbConnections ??= new Map<DbName, Db>())
+
+// Databases small enough to be read whole into memory when first opened.
+//
+// proteins.sqlite is 80 MB and nearly every page of the site filters, counts or
+// searches it. Read from disk, such a query touches most of the file page by
+// page, and its speed is then the speed of random reads on whatever storage the
+// file happens to sit on. Held in memory it does not depend on the storage at
+// all: one sequential read at startup, and every later query is served from RAM
+// that the kernel cannot evict the way it evicts cached file pages.
+const IN_MEMORY: ReadonlySet<DbName> = new Set<DbName>(['proteins'])
 
 export function getDb(name: DbName): Db {
   const existing = cache.get(name)
@@ -39,7 +53,9 @@ export function getDb(name: DbName): Db {
   const dbPath = path.join(DATA_DIR, `${name}.sqlite`)
   if (!fs.existsSync(dbPath)) throw new Error(`${name}.sqlite not found (looked in ${DATA_DIR})`)
 
-  const db = new Database(dbPath, { readonly: true, fileMustExist: true })
+  const db = IN_MEMORY.has(name)
+    ? new Database(fs.readFileSync(dbPath), { readonly: true })
+    : new Database(dbPath, { readonly: true, fileMustExist: true })
   db.pragma('busy_timeout = 5000')
   instrument(db, name)
   cache.set(name, db)
@@ -82,7 +98,10 @@ function instrument(db: any, name: DbName) {
 // database, while the table being filtered is the protein one. Attaching lets a
 // single statement span both instead of round-tripping a list of accessions
 // through JavaScript. Attached once per connection, on first use.
-const attached = new Set<DbName>()
+// Shared for the same reason as the connections: a second bundle must not
+// attach the genome database to a connection that already has it.
+const sharedAttached = globalThis as unknown as { __mcrdbAttached?: Set<DbName> }
+const attached = (sharedAttached.__mcrdbAttached ??= new Set<DbName>())
 
 export function withGenomes(name: DbName = 'proteins'): Db {
   const db = getDb(name)
