@@ -1,19 +1,21 @@
 import { NextResponse } from 'next/server'
 import { serverError } from '@/lib/server/errors'
-import { getDb, clampLimit } from '@/lib/server/db'
+import { getDb, clampLimit, type Db } from '@/lib/server/db'
 
-// The summary table is produced by the curation step, so a database that has not
-// been through it still works, just slower. Checked once per process.
-let bestHitsPresent: boolean | null = null
-function hasBestHits(db: any): boolean {
-  if (bestHitsPresent === null) {
-    const row = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mmseqs_best_hits'").get()
-    bestHitsPresent = Boolean(row)
-    if (!bestHitsPresent) {
-      console.warn('mmseqs_best_hits missing: falling back to the live aggregate (run app/curation/build_mmseqs_best_hits.py)')
+// Both summary tables are produced by the curation step
+// (app/curation/build_mmseqs_best_hits.py), so a database that has not been
+// through it still works, just slower. Checked once per process.
+const present = new Map<string, boolean>()
+function hasTable(db: Db, table: string): boolean {
+  let found = present.get(table)
+  if (found === undefined) {
+    found = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table))
+    present.set(table, found)
+    if (!found) {
+      console.warn(`${table} missing: falling back to the live aggregate (run app/curation/build_mmseqs_best_hits.py)`)
     }
   }
-  return bestHitsPresent
+  return found
 }
 
 export async function GET(request: Request) {
@@ -31,14 +33,25 @@ export async function GET(request: Request) {
 
     const db = getDb('mmseqs_index')
 
-    // Without thresholds the answer is the same on every call, so it is read
-    // from the summary table built by app/curation/build_mmseqs_best_hits.py:
-    // aggregating the 9M raw hits live takes over a second, and every query on
-    // this server is synchronous, so that second stalls all other requests.
-    // Thresholds change which hit is best, so those requests still aggregate the
-    // raw table.
+    // Aggregating the 9M raw hits live reads up to 3.9 million index entries
+    // for one family, and every query on this server is synchronous, so that
+    // read stalls all other requests. Both cases are therefore answered from a
+    // summary table of a few tens of thousands of rows.
+    //
+    // Without thresholds the answer is the best hit per target, held in
+    // mmseqs_best_hits. With thresholds it is read from mmseqs_hit_frontier,
+    // which keeps, per target, only the hits that no other hit beats on both
+    // identity and coverage: whatever the thresholds, the highest identity and
+    // the highest coverage among the hits that pass them are found among those,
+    // so the same aggregate over this table returns what it returns over the
+    // raw hits.
     const unfiltered = pidentMin <= 0 && qcovMin <= 0
-    const source = unfiltered && hasBestHits(db) ? 'mmseqs_best_hits' : 'mmseqs_hits'
+    const source = unfiltered && hasTable(db, 'mmseqs_best_hits')
+      ? 'mmseqs_best_hits'
+      : hasTable(db, 'mmseqs_hit_frontier')
+        ? 'mmseqs_hit_frontier'
+        : 'mmseqs_hits'
+    const thresholded = source !== 'mmseqs_best_hits'
 
     const whereClauses: string[] = ['family = ?']
     const params: unknown[] = [family]
@@ -46,7 +59,7 @@ export async function GET(request: Request) {
       whereClauses.push('subfamily = ?')
       params.push(subfamily)
     }
-    if (source === 'mmseqs_hits') {
+    if (thresholded) {
       whereClauses.push('pident >= ?')
       params.push(pidentMin)
       whereClauses.push('qcov >= ?')

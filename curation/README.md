@@ -62,7 +62,7 @@ cd .. && MCRDB_HOST_DATA_DIR=$PWD/data docker compose -f app/docker-compose.yml 
 | `fix_mcr_extent.py` | genomes | 314 of 5,842 mcr rows in `group_variant_genes` carry the contig's extent instead of the gene's - the GenBank source feature taken for the CDS - which draws as a bar across the whole neighbourhood. Rewrites them from `contig_cds`, where the coordinates are right; 260 match, the remaining 54 have no CDS to match and the drawing marks them as unmeasured |
 | `load_islands.py` | genomes | loads island calls from the pipeline TSV |
 | `dedupe_tncomp_elements.py` | genomes | each contig's TnComp list arrives with every call repeated three times: 6,375,978 entries to 2,123,715. Removes nothing on a clean database. Run `VACUUM` afterwards to release ~550 MB. `mge_elements` is unaffected |
-| `build_mmseqs_best_hits.py` | mmseqs_index | one row per family, subfamily and target with the best identity and coverage. The table view reads these; computing them live aggregates up to 3.9 million rows per family and blocks the process for over a second. Requests that set a threshold still aggregate the raw table, because filtering first can change which hit is best |
+| `build_mmseqs_best_hits.py` | mmseqs_index | two summaries the table view reads instead of aggregating up to 3.9 million raw hits per family, which blocks the process. `mmseqs_best_hits`: one row per family, subfamily and target with the best identity and coverage, the answer when no threshold is set. `mmseqs_hit_frontier`: per family, subfamily and target, the hits that no other hit matches or beats on both identity and coverage; the best identity and coverage among the hits passing any pair of thresholds are found among these, so thresholded requests return what they would from the raw table |
 
 ### add_lineage_columns.py
 
@@ -93,9 +93,12 @@ The landing page, the map, the facets and the neighbourhood browser count over
 whole tables. Read from the tables, those counts take between 58 MiB and 1.8 GiB
 of cold reads each; on storage with slow random reads that is tens of seconds,
 during which the synchronous server answers nothing else. This adds one covering
-index per count (six in all, about 1 MiB), so each reads a few MiB instead.
+index per count, so each reads a few MiB instead. The list of contigs behind one
+arrangement of a neighbourhood group is served the same way, from three more
+indexes, instead of one row lookup per contig. Eight indexes in all.
 
 The indexes change no row and every count returns what it returned before. The
 databases carry no planner statistics, so each partial index leads with the
 column its own condition fixes; that is what makes the planner choose it over
-the older single-column index on the same flag. Idempotent.
+the older single-column index on the same flag. Idempotent: an index that
+exists with another definition is rebuilt.
