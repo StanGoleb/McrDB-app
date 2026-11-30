@@ -393,14 +393,12 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
           )}
 
           <div className="mt-3 flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setAnnotatedOnly((v) => !v)}
-              className="flex items-center gap-2 text-left"
-            >
-              <Checkbox checked={annotatedOnly} tabIndex={-1} className="pointer-events-none" />
+            {/* A label, not a button: the Radix checkbox is itself a <button>, and
+                a button inside a button is invalid HTML that broke hydration. */}
+            <label className="flex items-center gap-2 text-left cursor-pointer">
+              <Checkbox checked={annotatedOnly} onCheckedChange={(v: any) => setAnnotatedOnly(Boolean(v))} />
               <span className="text-sm text-muted-foreground">Use the NCBI annotation only</span>
-            </button>
+            </label>
             <Hint>Off, the family filter also matches the closest-reference assignment, not only the depositor&rsquo;s annotation.</Hint>
           </div>
 
@@ -425,14 +423,10 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
 
         <div className="flex flex-col w-full">
           <div className="flex items-center">
-            <button
-              type="button"
-              onClick={enableSimilarity}
-              className="flex items-center gap-2 text-left"
-            >
-              <Checkbox checked={similarityEnabled} tabIndex={-1} className="pointer-events-none" />
+            <label className="flex items-center gap-2 text-left cursor-pointer">
+              <Checkbox checked={similarityEnabled} onCheckedChange={enableSimilarity} />
               <span className="text-sm text-foreground">Enable similarity filters on closest ref (pident / qcov)</span>
-            </button>
+            </label>
             <Hint className="ml-1.5">
               Widens the search to records assigned by closest reference. The sliders set the minimum identity and
               coverage that assignment must reach.
