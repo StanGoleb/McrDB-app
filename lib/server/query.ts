@@ -49,6 +49,21 @@ export const KNOWN_FIELDS = new Set([
   ...QUERY_FIELDS, 'id', 'closest_pident', 'closest_qcov',
 ])
 
+// Every condition compiles to scans over the whole proteins table, and
+// better-sqlite3 runs them on the single server thread, so one oversized
+// request would stall every other visitor. These bounds are far above what the
+// search line or the builder ever produce.
+export const MAX_CONDITIONS = 30
+const MAX_WORDS = 10
+const MAX_VALUE_LEN = 300
+const MAX_LIST_VALUES = 1000
+
+// LIKE metacharacters in user input match literally (same as escapeLike in
+// db.ts, which this file cannot import: it is also bundled for the browser).
+function escapeLikeTerm(value: string): string {
+  return value.replace(/([\\%_])/g, '\\$1')
+}
+
 function splitVals(v: string): string[] {
   return v.split(',').map((x) => x.trim()).filter(Boolean)
 }
@@ -63,8 +78,8 @@ function likeAnd(cols: string[], value: string, params: any[]): string {
   const words = value.trim().split(/\s+/).filter(Boolean)
   if (words.length === 0) return '1=1'
   const perWord = words.map((w) => {
-    const ors = cols.map((c) => `LOWER(${c}) LIKE '%' || LOWER(?) || '%'`).join(' OR ')
-    for (const _ of cols) params.push(w)
+    const ors = cols.map((c) => `LOWER(${c}) LIKE '%' || LOWER(?) || '%' ESCAPE '\\'`).join(' OR ')
+    for (const _ of cols) params.push(escapeLikeTerm(w))
     return `(${ors})`
   })
   return `(${perWord.join(' AND ')})`
@@ -156,7 +171,26 @@ function normaliseCondition(c: any, invalid: string[]): Condition | null {
     invalid.push(`${c.field}: ${key} must be a string or a number`)
     return undefined
   }
-  return { ...c, value: scalar(c.value, 'value'), value2: scalar(c.value2, 'value2') }
+  const value = scalar(c.value, 'value')
+  const value2 = scalar(c.value2, 'value2')
+  const field = c.field.trim().toLowerCase()
+  // id lists (a pasted set of accessions) are long by nature; they are bounded
+  // by count below instead of by length.
+  if (field !== 'id' && ((value?.length ?? 0) > MAX_VALUE_LEN || (value2?.length ?? 0) > MAX_VALUE_LEN)) {
+    invalid.push(`${c.field}: value is longer than ${MAX_VALUE_LEN} characters`)
+    return null
+  }
+  if (value && splitVals(value).length > MAX_LIST_VALUES) {
+    invalid.push(`${c.field}: more than ${MAX_LIST_VALUES} values`)
+    return null
+  }
+  // Only free-text matching splits into per-word LIKE scans; 'in' / 'is' do not.
+  const wordMatch = field === 'any' || (field in TEXT_COLUMNS && c.op !== 'in' && c.op !== 'is')
+  if (wordMatch && value && value.trim().split(/\s+/).length > MAX_WORDS) {
+    invalid.push(`${c.field}: more than ${MAX_WORDS} words`)
+    return null
+  }
+  return { ...c, value, value2 }
 }
 
 export function compileQuery(conditions: Condition[] | undefined | null): { sql: string; params: any[]; unknownFields: string[]; invalidConditions: string[] } {
@@ -164,6 +198,10 @@ export function compileQuery(conditions: Condition[] | undefined | null): { sql:
   const unknownFields: string[] = []
   const invalidConditions: string[] = []
   if (!Array.isArray(conditions) || conditions.length === 0) return { sql: '1=1', params, unknownFields, invalidConditions }
+  if (conditions.length > MAX_CONDITIONS) {
+    invalidConditions.push(`too many conditions (max ${MAX_CONDITIONS})`)
+    return { sql: '1=1', params, unknownFields, invalidConditions }
+  }
   let expr = ''
   for (const raw of conditions) {
     const c = normaliseCondition(raw, invalidConditions)

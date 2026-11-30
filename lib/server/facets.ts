@@ -12,6 +12,8 @@
  * matches. Callers must therefore open the connection with withGenomes().
  */
 
+import { escapeLike } from './db'
+
 // Matching a protein to its contig.
 //
 // src_nucleotide_accession carries a version suffix that contigs.nuc_core never
@@ -68,9 +70,9 @@ export function buildFacetWhere(url: URL, skip?: string): { where: string[]; par
   const replicons = list('replicon')
   if (replicons.length) {
     // mob_rep_type holds a comma-separated list, so match the name as a member of it
-    const clause = replicons.map(() => `(',' || REPLACE(c.mob_rep_type, ', ', ',') || ',') LIKE ?`).join(' OR ')
+    const clause = replicons.map(() => `(',' || REPLACE(c.mob_rep_type, ', ', ',') || ',') LIKE ? ESCAPE '\\'`).join(' OR ')
     where.push(`EXISTS (SELECT 1 FROM gen.contigs c WHERE ${MATCHES_CONTIG} AND (${clause}))`)
-    params.push(...replicons.map((r) => `%,${r},%`))
+    params.push(...replicons.map((r) => `%,${escapeLike(r)},%`))
   }
 
   // Annotation status. The four states are a property of the source columns, so
