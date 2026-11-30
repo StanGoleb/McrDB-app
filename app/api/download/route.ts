@@ -24,7 +24,8 @@ const ALLOWED: Record<string, string> = {
 
 export async function GET(request: Request) {
   const key = new URL(request.url).searchParams.get('file') ?? ''
-  const filename = ALLOWED[key]
+  // hasOwn: a key like "constructor" must not resolve through the prototype.
+  const filename = Object.hasOwn(ALLOWED, key) ? ALLOWED[key] : undefined
   if (!filename) return new Response('Unknown file', { status: 404 })
 
   const filePath = path.join(DATA_DIR, filename)
