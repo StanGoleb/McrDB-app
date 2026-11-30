@@ -41,7 +41,16 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
 
   async headers() {
-    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      // Static reference data (country outlines for the map) only changes with
+      // a deploy; let browsers keep it for a day instead of re-downloading it
+      // on every visit (Next serves public/ with max-age=0 by default).
+      {
+        source: "/data/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      },
+    ];
   },
 };
 
