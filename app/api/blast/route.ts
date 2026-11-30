@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { serverError } from '@/lib/server/errors'
+import { readJsonBody, BodyTooLargeError, bodyTooLarge } from '@/lib/server/body'
 import { getDb } from '@/lib/server/db'
 import { searchProtein, MAX_QUERY_LEN, SearchBusyError } from '@/lib/server/mmseqs'
 
@@ -14,7 +15,7 @@ const NUC_FRACTION_LIMIT = 0.9
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json().catch(() => ({}))
+    const body = await readJsonBody(request, 64 * 1024)
     // Coercing whatever arrives would turn an array or an object into a string
     // that then passes the residue checks, so the type is required up front.
     const submitted = body?.sequence
@@ -54,6 +55,7 @@ export async function POST(request: Request) {
     const items = hits.map((h) => ({ ...h, ...(meta.get(h.target) || {}) }))
     return NextResponse.json({ queryLength: clean.length, count: items.length, items })
   } catch (err: any) {
+    if (err instanceof BodyTooLargeError) return bodyTooLarge()
     if (err instanceof SearchBusyError) {
       return NextResponse.json({ error: 'Sequence search is busy right now. Please try again in a minute.' }, { status: 503, headers: { 'retry-after': '30' } })
     }

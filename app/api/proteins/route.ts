@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { annotationStatus, annotationLabel } from '@/lib/annotation'
 import { serverError } from '@/lib/server/errors'
+import { readJsonBody, BodyTooLargeError, bodyTooLarge } from '@/lib/server/body'
 import { ID_LIST_CLAUSE, idListParams } from '@/lib/server/idlist'
 import { getDb, withGenomes, clampPage, clampPageSize , sortableColumns, sortExpression } from '@/lib/server/db'
 import { buildFacetWhere, buildThresholdWhere, buildLineageWhere, buildHostWhere } from '@/lib/server/facets'
@@ -149,7 +150,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json().catch(() => ({}))
+    const body = await readJsonBody(request)
     const page = clampPage(body.page)
     const pageSize = clampPageSize(body.pageSize)
 
@@ -245,6 +246,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ items: rowsOrdered, total })
   } catch (err: any) {
+    if (err instanceof BodyTooLargeError) return bodyTooLarge()
     return serverError('proteins', err)
   }
 }

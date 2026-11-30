@@ -1,8 +1,11 @@
+import { NextResponse } from 'next/server'
 import { withGenomes } from '@/lib/server/db'
 import { csvResponse } from '@/lib/server/csv'
 import { serverError } from '@/lib/server/errors'
+import { readJsonBody, BodyTooLargeError, bodyTooLarge } from '@/lib/server/body'
 import { ID_LIST_CLAUSE, idListParams } from '@/lib/server/idlist'
 import { buildFacetWhere, buildThresholdWhere } from '@/lib/server/facets'
+import { MAX_TARGETS } from '@/lib/server/targets'
 
 
 function buildValueClause(column: string, values: string[]) {
@@ -189,7 +192,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json().catch(() => ({}))
+    const body = await readJsonBody(request)
 
     const db = withGenomes('proteins')
 
@@ -197,6 +200,9 @@ export async function POST(request: Request) {
 
     let targets: string[] = []
     if (Array.isArray(body.targets)) targets = body.targets.map((t: any) => String(t).trim()).filter(Boolean)
+    if (targets.length > MAX_TARGETS) {
+      return NextResponse.json({ error: `too many targets (max ${MAX_TARGETS})` }, { status: 413 })
+    }
 
     // Fetch the requested rows, matching on either identifier column and
     // preserving the order asked for, the same way the listing route does.
@@ -232,6 +238,7 @@ export async function POST(request: Request) {
 
     return csvResponse(rows, cols)
   } catch (err: any) {
+    if (err instanceof BodyTooLargeError) return bodyTooLarge()
     return serverError('proteins/export', err)
   }
 }

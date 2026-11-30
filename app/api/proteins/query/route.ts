@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { serverError } from '@/lib/server/errors'
+import { readJsonBody, BodyTooLargeError, bodyTooLarge } from '@/lib/server/body'
 import { getDb, clampPage, clampPageSize , sortableColumns, sortExpression } from '@/lib/server/db'
 import { compileQuery, KNOWN_FIELDS, type Condition } from '@/lib/server/query'
 
@@ -14,7 +15,7 @@ function stripPidentQcov(row: any) {
 // (used by the bulk actions to act on the whole filtered set).
 export async function POST(request: Request) {
   try {
-    const body = await request.json().catch(() => ({}))
+    const body = await readJsonBody(request)
     const conditions: Condition[] = Array.isArray(body.conditions) ? body.conditions : []
     const { sql: whereSql, params, unknownFields, invalidConditions } = compileQuery(conditions)
     if (invalidConditions.length > 0) {
@@ -54,6 +55,7 @@ export async function POST(request: Request) {
     const rows = db.prepare(sql).all(...params, pageSize, offset)
     return NextResponse.json({ items: rows.map(stripPidentQcov), total })
   } catch (err: any) {
+    if (err instanceof BodyTooLargeError) return bodyTooLarge()
     return serverError('proteins/query', err)
   }
 }
