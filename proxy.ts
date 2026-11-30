@@ -32,7 +32,7 @@ function hostOf(value: string | null): string | null {
   }
 }
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
 
   // Only /api/* is guarded; pages, static assets and _next are untouched.

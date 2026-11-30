@@ -102,7 +102,7 @@ front for TLS and a domain when going public.
   app falls back to `public/data/api`, which is empty in the repo - for local
   `npm run dev` set `MCRDB_DATA_DIR=/path/to/data` in `.env` (see
   `.env.example`).
-- **API protection**: `middleware.ts` restricts `/api/*` to same-origin browser
+- **API protection**: `proxy.ts` restricts `/api/*` to same-origin browser
   requests (the frontend calling its own API). `API_GUARD=0` disables the guard
   entirely (local debugging only). `API_KEYS=key1,key2` lets trusted scripts
   bypass it with an `x-api-key` header.

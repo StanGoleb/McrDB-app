@@ -81,7 +81,7 @@ restarted.
 ## API
 
 `/api/*` answers only requests coming from the application's own pages
-(`middleware.ts`). It is not a public API; bulk access is through the Downloads
+(`proxy.ts`). It is not a public API; bulk access is through the Downloads
 page and the Zenodo record.
 
 ## Stack
