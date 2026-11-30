@@ -144,16 +144,11 @@ export async function GET(request: Request) {
         // Both halves take the thresholds, matching the listing route.
         const threshold = buildThresholdWhere(url)
 
-        const annotatedWhere: string[] = [annotatedLineage.sql, hostWhere.sql, ...facet.where, ...threshold.where].filter(Boolean)
-        const annotatedParams: unknown[] = [...annotatedLineage.params, ...hostWhere.params, ...facet.params, ...threshold.params]
-
-        const closestWhere: string[] = [closestLineage.sql, hostWhere.sql, ...facet.where, ...threshold.where].filter(Boolean)
-        const closestParams: unknown[] = [...closestLineage.params, ...hostWhere.params, ...facet.params, ...threshold.params]
-
-        const annotatedSql = `SELECT * FROM proteins WHERE ${annotatedWhere.join(' AND ')}`
-        const closestSql = `SELECT * FROM proteins WHERE ${closestWhere.join(' AND ')}`
-        const stmt = db.prepare(`${annotatedSql} UNION ${closestSql}`)
-        const fetched = stmt.all(...annotatedParams, ...closestParams)
+        // One OR instead of a UNION of two SELECT *, as in the listing route.
+        const where: string[] = [`((${annotatedLineage.sql}) OR (${closestLineage.sql}))`, hostWhere.sql, ...facet.where, ...threshold.where].filter(Boolean)
+        const params: unknown[] = [...annotatedLineage.params, ...closestLineage.params, ...hostWhere.params, ...facet.params, ...threshold.params]
+        const stmt = db.prepare(`SELECT * FROM proteins WHERE ${where.join(' AND ')}`)
+        const fetched = stmt.all(...params)
         rows = fetched.map((r: any) => {
           const { mcrdb_pident, mcrdb_qcov, ...rest } = r
           return rest

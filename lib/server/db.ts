@@ -45,6 +45,7 @@ const cache = (shared.__mcrdbConnections ??= new Map<DbName, Db>())
 // all: one sequential read at startup, and every later query is served from RAM
 // that the kernel cannot evict the way it evicts cached file pages.
 const IN_MEMORY: ReadonlySet<DbName> = new Set<DbName>(['proteins'])
+const MMAP_BYTES = 2 * 1024 * 1024 * 1024
 
 export function getDb(name: DbName): Db {
   const existing = cache.get(name)
@@ -57,6 +58,12 @@ export function getDb(name: DbName): Db {
     ? new Database(fs.readFileSync(dbPath), { readonly: true })
     : new Database(dbPath, { readonly: true, fileMustExist: true })
   db.pragma('busy_timeout = 5000')
+  // Sorts and DISTINCTs spill to temp storage; keep it in RAM rather than in
+  // files under the read-only container's /tmp (deep sorted pages ~30% faster).
+  db.pragma('temp_store = MEMORY')
+  // The multi-GB files are read-only, so memory-mapping them is safe and saves
+  // a copy per page read (contig lookups roughly 2x faster when cache is warm).
+  if (!IN_MEMORY.has(name)) db.pragma(`mmap_size = ${MMAP_BYTES}`)
   instrument(db, name)
   cache.set(name, db)
   return db
@@ -109,6 +116,7 @@ export function withGenomes(name: DbName = 'proteins'): Db {
     const genomesPath = path.join(DATA_DIR, 'genomes.sqlite')
     if (!fs.existsSync(genomesPath)) throw new Error(`genomes.sqlite not found (looked in ${DATA_DIR})`)
     db.exec(`ATTACH DATABASE '${genomesPath.replace(/'/g, "''")}' AS gen`)
+    db.pragma(`gen.mmap_size = ${MMAP_BYTES}`)
     attached.add(name)
   }
   return db
