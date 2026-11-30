@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { serverError } from '@/lib/server/errors'
 import { getDb } from '@/lib/server/db'
-import { searchProtein, MAX_QUERY_LEN } from '@/lib/server/mmseqs'
+import { searchProtein, MAX_QUERY_LEN, SearchBusyError } from '@/lib/server/mmseqs'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'This looks like a nucleotide (DNA/RNA) sequence. Please paste a protein (amino-acid) sequence.' }, { status: 400 })
     }
 
-    const hits = await searchProtein(clean.toUpperCase())
+    const hits = await searchProtein(clean.toUpperCase(), request.signal)
 
     // Enrich hits with record metadata for display / linking.
     const db = getDb('proteins')
@@ -54,6 +54,11 @@ export async function POST(request: Request) {
     const items = hits.map((h) => ({ ...h, ...(meta.get(h.target) || {}) }))
     return NextResponse.json({ queryLength: clean.length, count: items.length, items })
   } catch (err: any) {
+    if (err instanceof SearchBusyError) {
+      return NextResponse.json({ error: 'Sequence search is busy right now. Please try again in a minute.' }, { status: 503, headers: { 'retry-after': '30' } })
+    }
+    // The visitor left; nobody reads this response.
+    if (request.signal.aborted) return new Response(null, { status: 499 })
     return serverError('blast', err)
   }
 }
