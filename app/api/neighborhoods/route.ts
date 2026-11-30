@@ -30,6 +30,45 @@ const SORT_SQL: Record<string, string> = {
   variants: 'n_variants',
 }
 
+// Per-group aggregates: contigs, distinct arrangements, family breakdown and
+// the most frequent flanking products. They scan the whole genomes database
+// (~0.25 s on the event loop) and depend on nothing in the request, while the
+// data is read-only for the life of the process, so they are computed once.
+type GroupAggregates = {
+  base: Array<{ group_id: number; n_contigs: number; n_variants: number }>
+  famRows: Array<{ group_id: number; family: string; n: number }>
+  prodRows: Array<{ group_id: number; product: string; n: number }>
+}
+const held = globalThis as unknown as { __mcrdbGroupAggregates?: GroupAggregates }
+
+function groupAggregates(): GroupAggregates {
+  if (held.__mcrdbGroupAggregates) return held.__mcrdbGroupAggregates
+  const db = getDb('genomes')
+  const base = db.prepare(`
+    SELECT g.group_id                              AS group_id,
+           COUNT(DISTINCT g.contig)                AS n_contigs,
+           (SELECT COUNT(*) FROM (SELECT DISTINCT variant_idx FROM contig_variant v
+                                   WHERE v.group_id = g.group_id)) AS n_variants
+    FROM contig_group g
+    GROUP BY g.group_id`).all() as Array<{ group_id: number; n_contigs: number; n_variants: number }>
+
+  const famRows = db.prepare(`
+    SELECT g.group_id AS group_id,
+           COALESCE(NULLIF(TRIM(h.mcr_family), ''), 'missing') AS family,
+           COUNT(DISTINCT g.contig) AS n
+    FROM contig_group g
+    JOIN hits h ON h.nuc_core = g.contig AND h.is_mcr = 1
+    GROUP BY g.group_id, family`).all() as Array<{ group_id: number; family: string; n: number }>
+
+  const prodRows = db.prepare(`
+    SELECT group_id, product, COUNT(*) AS n
+    FROM group_variant_genes
+    WHERE is_mcr = 0 AND product IS NOT NULL AND TRIM(product) <> ''
+    GROUP BY group_id, product`).all() as Array<{ group_id: number; product: string; n: number }>
+  held.__mcrdbGroupAggregates = { base, famRows, prodRows }
+  return held.__mcrdbGroupAggregates
+}
+
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url)
@@ -44,31 +83,7 @@ export async function GET(request: Request) {
     const sortBy = SORT_SQL[url.searchParams.get('sortBy') ?? ''] ?? 'n_contigs'
     const sortDir = url.searchParams.get('sortDir') === 'asc' ? 'ASC' : 'DESC'
 
-    const db = getDb('genomes')
-
-    // Per-group aggregates: contigs, distinct arrangements, family breakdown
-    // and the most frequent flanking products.
-    const base = db.prepare(`
-      SELECT g.group_id                              AS group_id,
-             COUNT(DISTINCT g.contig)                AS n_contigs,
-             (SELECT COUNT(*) FROM (SELECT DISTINCT variant_idx FROM contig_variant v
-                                     WHERE v.group_id = g.group_id)) AS n_variants
-      FROM contig_group g
-      GROUP BY g.group_id`).all() as Array<{ group_id: number; n_contigs: number; n_variants: number }>
-
-    const famRows = db.prepare(`
-      SELECT g.group_id AS group_id,
-             COALESCE(NULLIF(TRIM(h.mcr_family), ''), 'missing') AS family,
-             COUNT(DISTINCT g.contig) AS n
-      FROM contig_group g
-      JOIN hits h ON h.nuc_core = g.contig AND h.is_mcr = 1
-      GROUP BY g.group_id, family`).all() as Array<{ group_id: number; family: string; n: number }>
-
-    const prodRows = db.prepare(`
-      SELECT group_id, product, COUNT(*) AS n
-      FROM group_variant_genes
-      WHERE is_mcr = 0 AND product IS NOT NULL AND TRIM(product) <> ''
-      GROUP BY group_id, product`).all() as Array<{ group_id: number; product: string; n: number }>
+    const { base, famRows, prodRows } = groupAggregates()
 
     const fams = new Map<number, Record<string, number>>()
     for (const r of famRows) {
