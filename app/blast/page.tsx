@@ -128,7 +128,9 @@ export default function BlastPage() {
         <div className="space-y-2">
           <div className="text-sm text-muted-foreground">
             {hits.length > 0
-              ? <>Top {hits.length} hit{hits.length === 1 ? '' : 's'}{queryLen ? ` for a ${queryLen} aa query` : ''}.</>
+              ? <>Top {hits.length} hit{hits.length === 1 ? '' : 's'}{queryLen ? ` for a ${queryLen} aa query` : ''}.
+                  {/* mmseqs is run with --max-seqs 50 (lib/server/mmseqs.ts). */}
+                  {hits.length >= 50 ? ' At most 50 hits are shown, so a common protein can match more records than are listed; open a hit and use "Show them in the table" for all records carrying it.' : ''}</>
               : 'No significant hits.'}
           </div>
           {hits.length > 0 && (

@@ -1,4 +1,5 @@
 import Link from "next/link"
+import Citation from "@/app/components/Citation"
 import fs from "node:fs"
 import path from "node:path"
 
@@ -75,7 +76,12 @@ export default function DownloadPage() {
         </p>
       </header>
 
-      <section className="mt-8 space-y-4">
+      <section id="cite" className="mt-8 space-y-2 scroll-mt-4">
+        <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">How to cite</h2>
+        <Citation />
+      </section>
+
+      <section className="mt-6 space-y-4">
         <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">Full database (SQLite)</h2>
         {BUNDLES.map((b) => (
           <div key={b.file} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-primary/20 bg-card p-5">

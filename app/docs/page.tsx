@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from "react"
+import Citation from "@/app/components/Citation"
 
 type DocItem = { name: string; description: string }
 
@@ -65,6 +66,7 @@ export default function DocsPage() {
     { id: "columns", label: "Column reference" },
     { id: "sequence-search", label: "Sequence search" },
     { id: "neighbourhoods", label: "Gene neighbourhoods" },
+    { id: "cite", label: "How to cite" },
   ]
 
   const [query, setQuery] = React.useState("")
@@ -265,6 +267,11 @@ export default function DocsPage() {
               order or orientation count as one arrangement. The comparison figure shows it, as crossing links between
               rows.
             </p>
+          </section>
+
+          <section id="cite" className="rounded-lg border border-primary/20 bg-card p-5">
+            <h2 className="text-base font-medium">How to cite</h2>
+            <div className="mt-2"><Citation /></div>
           </section>
         </section>
       </div>
