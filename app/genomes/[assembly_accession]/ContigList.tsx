@@ -516,7 +516,12 @@ const GENE_COLUMNS: GeneColumn[] = [
   ) },
   { key: 'gene_label', label: 'Gene', sortVal: (h) => h.gene_label, render: (h) => <span className="font-medium" title={geneTitle(h)}>{fmt(h.gene_label)}</span> },
   { key: 'amr_class', label: 'AMR class', sortVal: (h) => h.amr_class, render: (h) => <span className="text-xs" title={h.amr_subclass ?? ''}>{h.amr_class ? fmt(h.amr_class) : '-'}</span> },
-  { key: 'protein_accession', label: 'Protein', sortVal: (h) => h.protein_accession, render: (h) => h.protein_accession ? <Link className="text-primary underline-offset-4 hover:underline font-mono text-xs" href={`/proteins/${encodeURIComponent(h.protein_key || h.protein_accession)}`} title={h.protein_key || undefined}>{h.protein_accession}</Link> : '-' },
+  { key: 'protein_accession', label: 'Protein', sortVal: (h) => h.protein_accession, render: (h) => !h.protein_accession ? '-'
+    // Only mcr genes have a record here (protein_key); every other gene is
+    // a neighbour we annotate but do not hold, so it goes to NCBI.
+    : h.protein_key
+      ? <Link className="text-primary underline-offset-4 hover:underline font-mono text-xs" href={`/proteins/${encodeURIComponent(h.protein_key)}`} title={h.protein_key}>{h.protein_accession}</Link>
+      : <ExternalLink className="font-mono text-xs" href={`https://www.ncbi.nlm.nih.gov/protein/${encodeURIComponent(h.protein_accession)}`}>{h.protein_accession}</ExternalLink> },
   { key: 'tool', label: 'Tool', sortVal: (h) => h.tool, render: (h) => <span className="text-xs text-muted-foreground">{fmt(h.tool)}</span> },
   { key: 'hit_start', label: 'Start', align: 'right', title: 'Absolute start position on the contig (bp).', sortVal: (h) => h.hit_start, render: (h) => fmt(h.hit_start) },
   { key: 'hit_end', label: 'End', align: 'right', title: 'Absolute end position on the contig (bp).', sortVal: (h) => h.hit_end, render: (h) => fmt(h.hit_end) },
@@ -661,11 +666,14 @@ export default function ContigList({
   contigs,
   assemblyKey,
   focusContig,
+  scrollToFocus = true,
 }: {
   contigs: ContigWithHits[]
   assemblyKey?: string
   /** Contig to open and scroll to, from ?contig= on the assembly page. */
   focusContig?: string | null
+  /** Off on the protein record, where the single contig is opened in place. */
+  scrollToFocus?: boolean
 }) {
   // A contig named in the URL is the one to open. Arriving without one means the
   // reader came to see the assembly, so nothing is expanded and the contigs sit
@@ -683,7 +691,7 @@ export default function ContigList({
   const [open, setOpen] = React.useState<string[]>(wanted ? [wanted] : [])
   React.useEffect(() => {
     setOpen(wanted ? [wanted] : [])
-    if (wanted) {
+    if (wanted && scrollToFocus) {
       // After the accordion has rendered the opened item, not before.
       const id = window.setTimeout(() => {
         document.getElementById(`contig-${wanted}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })

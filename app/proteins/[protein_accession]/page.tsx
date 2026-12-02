@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import BackLink from '@/app/components/BackLink'
 import { SequenceBlock } from '@/components/ui/sequence-block'
+import ContigList, { type ContigWithHits } from '@/app/genomes/[assembly_accession]/ContigList'
 
 // NCBI keeps each accession class under its own path.
 const ncbi = {
@@ -110,6 +111,24 @@ export default function ProteinDetailsPage() {
   }, [proteinAcc])
 
   const assemblyAcc = protein?.src_assembly_accession ? String(protein.src_assembly_accession) : ''
+  const contigAcc = protein?.src_nucleotide_accession ? String(protein.src_nucleotide_accession) : ''
+
+  // The contig carrying this mcr gene, with the genes around it. Fetched by the
+  // contig itself, so records deposited without an assembly get a map too.
+  const [contig, setContig] = React.useState<ContigWithHits | null>(null)
+  const [loadingContig, setLoadingContig] = React.useState(false)
+  React.useEffect(() => {
+    setContig(null)
+    if (!contigAcc) return
+    const controller = new AbortController()
+    setLoadingContig(true)
+    fetch(`/api/contigs/${encodeURIComponent(contigAcc)}`, { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((p) => { if (!controller.signal.aborted) setContig(p?.contig ?? null) })
+      .catch(() => {})
+      .finally(() => { if (!controller.signal.aborted) setLoadingContig(false) })
+    return () => controller.abort()
+  }, [contigAcc])
 
   React.useEffect(() => {
     if (!assemblyAcc) {
@@ -222,7 +241,9 @@ export default function ProteinDetailsPage() {
                         {String(protein.src_nucleotide_accession)}
                       </Link>
                     ) : (
-                      <span className="font-mono break-all">{String(protein.src_nucleotide_accession)}</span>
+                      <a className="font-mono text-primary underline-offset-4 hover:underline break-all" href="#contig">
+                        {String(protein.src_nucleotide_accession)}
+                      </a>
                     )}
                     <ExternalLink className="text-xs font-normal" href={ncbi.nuccore(String(protein.src_nucleotide_accession))}>
                       NCBI
@@ -279,38 +300,28 @@ export default function ProteinDetailsPage() {
               <SequenceBlock label="Query sequence" sequence={protein.mcrdb_query_sequence} />
             </div>
 
-            <div className="rounded border border-border p-4">
-              <div className="text-xs uppercase tracking-wide text-muted-foreground mb-3">What that assembly contains</div>
-              {assemblyAcc ? (
-                <div className="space-y-3">
-                  {/* The accession and its two links are in Accessions above; this
-                      section is only what that assembly contains, so repeating
-                      them here made the same identifier appear three times on one
-                      screen. */}
-                  {loadingGenome ? (
-                    <div className="text-sm text-muted-foreground">Loading genome summary…</div>
-                  ) : genome ? (
-                    <div className="grid gap-3 md:grid-cols-3 text-sm">
-                      <div className="rounded border border-border p-3">
-                        <div className="text-muted-foreground">Total contigs</div>
-                        <div className="font-medium">{formatValue(genome.n_contigs_total)}</div>
-                      </div>
-                      <div className="rounded border border-border p-3">
-                        <div className="text-muted-foreground">MCR contigs</div>
-                        <div className="font-medium">{formatValue(genome.n_contigs_mcr)}</div>
-                      </div>
-                      <div className="rounded border border-border p-3">
-                        <div className="text-muted-foreground">Co-occurrence contigs</div>
-                        <div className="font-medium">{formatValue(genome.n_contigs_coex)}</div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="text-sm text-muted-foreground">Genome details unavailable.</div>
-                  )}
-                </div>
+            <div id="contig" className="rounded border border-border p-4 space-y-3 scroll-mt-4">
+              <div className="text-xs uppercase tracking-wide text-muted-foreground">The contig and the genes around this mcr</div>
+              {loadingContig ? (
+                <div className="text-sm text-muted-foreground">Loading the gene map…</div>
+              ) : contig ? (
+                <ContigList contigs={[contig]} assemblyKey={contig.contig_id} focusContig={contig.contig_id} scrollToFocus={false} />
               ) : (
-                <div className="text-sm text-muted-foreground">No assembly accession is attached to this protein.</div>
+                <div className="text-sm text-muted-foreground">No gene map is available for this contig.</div>
               )}
+              {/* The rest of the assembly, in one line: the contig above is the
+                  part of it this record is about. */}
+              {assemblyAcc && genome ? (
+                <div className="text-sm text-muted-foreground">
+                  The assembly has {formatValue(genome.n_contigs_total)} contigs, {formatValue(genome.n_contigs_mcr)} carrying mcr
+                  and {formatValue(genome.n_contigs_coex)} co-occurrence contigs.{' '}
+                  <Link className="text-primary underline-offset-4 hover:underline" href={`/genomes/${encodeURIComponent(assemblyAcc)}`}>
+                    Open the assembly
+                  </Link>
+                </div>
+              ) : loadingGenome ? (
+                <div className="text-sm text-muted-foreground">Loading genome summary…</div>
+              ) : null}
             </div>
           </>
         ) : (
