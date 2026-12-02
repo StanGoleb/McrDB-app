@@ -1,13 +1,14 @@
 "use client"
 
 import { DEFAULT_PIDENT_MIN, DEFAULT_QCOV_MIN } from '@/lib/constants'
-import { Search as SearchIcon, SlidersHorizontal } from 'lucide-react'
+import { SlidersHorizontal } from 'lucide-react'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import MapWrapper from '@/app/components/MapWrapper'
 import { TableWithColumnSelector } from './TableWithColumnSelector'
 import FiltersPanel from './FiltersPanel'
 import SearchBuilder from './SearchBuilder'
+import { parseSmartQuery } from '@/lib/server/query'
 import FamilyUpset from './FamilyUpset'
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion'
 import {
@@ -32,9 +33,37 @@ type CollectionEntry = {
   count?: number
 }
 
+// Every filter the panel can set, as it is spelled in a shareable /table URL.
+const URL_LISTS: Array<[param: string, key: string]> = [
+  ['family', 'families'], ['subfamily', 'subfamilies'], ['host', 'hosts'],
+  ['environment', 'environments'], ['genus', 'genera'], ['species', 'species'],
+  ['country', 'countries'], ['location', 'locations'], ['replicon', 'replicons'],
+  ['annotation', 'annotation'],
+]
+const URL_SCALARS = ['year_min', 'year_max', 'pident_min', 'qcov_min', 'annotatedOnly', 'similarity']
+
+// The table's state as a URL, so a copied link reopens the same view: the
+// panel filters plus the search line (q). Defaults are left out.
+function tableUrl(f: any, q: string | null): string {
+  const sp = new URLSearchParams()
+  for (const [param, key] of URL_LISTS) {
+    const v: string[] = f?.[key] ?? []
+    if (v.length) sp.set(param, v.join(','))
+  }
+  if (f?.yearMin != null) sp.set('year_min', String(f.yearMin))
+  if (f?.yearMax != null) sp.set('year_max', String(f.yearMax))
+  if (f?.pidentMin != null && f.pidentMin !== DEFAULT_PIDENT_MIN) sp.set('pident_min', String(f.pidentMin))
+  if (f?.qcovMin != null && f.qcovMin !== DEFAULT_QCOV_MIN) sp.set('qcov_min', String(f.qcovMin))
+  if (f?.annotatedOnly === false) sp.set('annotatedOnly', 'false')
+  if (f?.similarityEnabled) sp.set('similarity', 'true')
+  if (q) sp.set('q', q)
+  const qs = sp.toString()
+  return qs ? `/table?${qs}` : '/table'
+}
+
 export default function TablePage() {
   const [mapOpen, setMapOpen] = useState(false)
-  const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [searchText, setSearchText] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(true)
   const [data, setData] = useState<any[]>([])
   const [total, setTotal] = useState(0)
@@ -107,19 +136,23 @@ export default function TablePage() {
   useEffect(() => {
     try {
       const sp = new URLSearchParams(window.location.search)
-      const f = sp.get('family')
-      const s = sp.get('subfamily')
-      const h = sp.get('host')
-      const co = sp.get('country')
       const col = sp.get('collection')
 
-      // ?accession=WP_… lands here from a protein page, where a RefSeq accession
-      // can stand for thousands of records. Run it as a search rather than as a
-      // filter: the accession is not one of the faceted columns, and a search
-      // already knows how to hold an arbitrary set of records.
+      // ?accession=WP_… lands here from a protein page or the table, where a
+      // RefSeq accession can stand for thousands of records. Run it as a search
+      // rather than as a filter: the accession is not one of the faceted
+      // columns, and a search already knows how to hold an arbitrary set.
       const acc = sp.get('accession')
       if (acc) {
-        runSearch([{ field: 'accession', op: 'is', value: acc }], `accession ${acc}`)
+        // Exactly this protein accession, so the list is the one the record
+        // page counts ("N records here carry this same protein").
+        runSearch([{ field: 'id', value: acc }], `accession ${acc}`, undefined, `/table?accession=${encodeURIComponent(acc)}`)
+      }
+      // ?q= is the search line, as written by runSearch below.
+      const q = sp.get('q')
+      if (q && !acc) {
+        setSearchText(q)
+        runSearch(parseSmartQuery(q), q, q)
       }
 
       // try to read persisted filters from cookie
@@ -129,31 +162,36 @@ export default function TablePage() {
         if (c) persisted = JSON.parse(decodeURIComponent(c.split('=')[1] || ''))
       } catch (e) {}
 
-      // Lineage (family + subfamily) is one unit: if the URL specifies EITHER
-      // (e.g. clicking a family tile -> ?family=mcr-1), take only the URL's
-      // lineage so a previously-remembered subfamily doesn't stick to a newly
-      // chosen family. Fall back to the saved cookie only when the URL has none.
-      const urlLineage = !!(f || s)
-      const fams = urlLineage
-        ? (f ? f.split(',').map((x) => x.trim()).filter(Boolean) : [])
-        : (persisted?.families ?? [])
-      const subs = urlLineage
-        ? (s ? s.split(',').map((x) => x.trim()).filter(Boolean) : [])
-        : (persisted?.subfamilies ?? [])
-      const hosts = h ? h.split(',').map((x) => x.trim()).filter(Boolean) : (persisted?.hosts ?? [])
-      const countries = co ? co.split(',').map((x) => x.trim()).filter(Boolean) : (persisted?.countries ?? [])
+      // A URL that names any filter is a shared or bookmarked view and is taken
+      // as a whole, and so is a shared search; the filters remembered in the
+      // cookie apply only to a bare /table. Mixing the two showed the recipient of a link a different set.
+      const fromUrl = !!(q || acc) || URL_LISTS.some(([p]) => sp.has(p)) || URL_SCALARS.some((p) => sp.has(p))
+      const list = (p: string) => (sp.get(p) ?? '').split(',').map((x) => x.trim()).filter(Boolean)
+      const num = (p: string) => { const v = sp.get(p); const n = v == null || v === '' ? NaN : Number(v); return Number.isFinite(n) ? n : null }
+      const urlFilters: any = {}
+      if (fromUrl) {
+        for (const [param, key] of URL_LISTS) urlFilters[key] = list(param)
+        urlFilters.yearMin = num('year_min')
+        urlFilters.yearMax = num('year_max')
+        urlFilters.pidentMin = num('pident_min') ?? DEFAULT_PIDENT_MIN
+        urlFilters.qcovMin = num('qcov_min') ?? DEFAULT_QCOV_MIN
+        urlFilters.annotatedOnly = sp.get('annotatedOnly') !== 'false'
+        urlFilters.similarityEnabled = sp.get('similarity') === 'true'
+      }
+      const source: any = fromUrl ? urlFilters : (persisted ?? {})
 
       setFilters((prev) => {
-        const pident = persisted?.pidentMin ?? prev.pidentMin ?? DEFAULT_PIDENT_MIN
-        const qcov = persisted?.qcovMin ?? prev.qcovMin ?? DEFAULT_QCOV_MIN
-        const annotated = persisted?.annotatedOnly ?? prev.annotatedOnly ?? true
-        const similarity = persisted?.similarityEnabled ?? prev.similarityEnabled ?? false
-        // Facet filters (host group / environment / year range) are persisted too
-        // but were previously dropped here, so they did not survive a reload.
-        const environments = persisted?.environments ?? prev.environments ?? []
-        const yearMin = persisted?.yearMin ?? prev.yearMin ?? null
-        const yearMax = persisted?.yearMax ?? prev.yearMax ?? null
-        const base = { ...prev, families: fams, subfamilies: subs, hosts, countries, environments, yearMin, yearMax, pidentMin: pident, qcovMin: qcov, annotatedOnly: annotated, similarityEnabled: similarity }
+        const pick = (key: string, fallback: any) => source[key] ?? (prev as any)[key] ?? fallback
+        const base = {
+          ...prev,
+          families: pick('families', []), subfamilies: pick('subfamilies', []), hosts: pick('hosts', []),
+          environments: pick('environments', []), genera: pick('genera', []), species: pick('species', []),
+          countries: pick('countries', []), locations: pick('locations', []), replicons: pick('replicons', []),
+          annotation: pick('annotation', []),
+          yearMin: pick('yearMin', null), yearMax: pick('yearMax', null),
+          pidentMin: pick('pidentMin', DEFAULT_PIDENT_MIN), qcovMin: pick('qcovMin', DEFAULT_QCOV_MIN),
+          annotatedOnly: pick('annotatedOnly', true), similarityEnabled: pick('similarityEnabled', false),
+        }
         // If a collection id is present, show exactly its saved ids. A collection
         // is an explicit set of records, so clear any lineage/host filter that
         // would otherwise route the fetch through the family/subfamily path and
@@ -601,25 +639,17 @@ export default function TablePage() {
     }
 
     setTargetsSnapshot(null)
-    // Reflect the shareable filters in the URL (read back on load) so the link
-    // can be copied to restore the same family / subfamily / host selection.
-    try {
-      const sp = new URLSearchParams()
-      const fam: string[] = newFilters?.families ?? []
-      const sub: string[] = newFilters?.subfamilies ?? []
-      const hosts: string[] = newFilters?.hosts ?? []
-      if (fam.length) sp.set('family', fam.join(','))
-      if (sub.length) sp.set('subfamily', sub.join(','))
-      if (hosts.length) sp.set('host', hosts.join(','))
-      const qs = sp.toString()
-      window.history.replaceState(null, '', qs ? `/table?${qs}` : '/table')
-    } catch (e) {}
+    // Reflect the filters in the URL (read back on load) so the link can be
+    // copied to restore the same view. Applying filters ends a search.
+    try { window.history.replaceState(null, '', tableUrl(merged, null)) } catch (e) {}
   }
 
   // Advanced search: compile conditions -> matching mcrdb_id list, load via the
   // snapshot path (search takes over from the panel's family/subfamily filters).
-  const runSearch = async (conditions: any[], label: string) => {
-    if (!conditions || conditions.length === 0) { setTargetsSnapshot(null); setSearchActive(null); setPageIndex(0); return }
+  // `line` is the search-line text, kept in the URL as ?q= so the search can be
+  // shared; searches from the query builder have no such text.
+  const runSearch = async (conditions: any[], label: string, line?: string, url?: string) => {
+    if (!conditions || conditions.length === 0) { clearSearch(); return }
     try {
       const r = await fetch('/api/proteins/query', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -632,7 +662,11 @@ export default function TablePage() {
       }
       const d = await r.json()
       const ids: string[] = Array.isArray(d.ids) ? d.ids : []
-      setFilters((prev) => ({ ...prev, families: [], subfamilies: [] }))
+      setFilters((prev) => {
+        const next = { ...prev, families: [], subfamilies: [] }
+        try { window.history.replaceState(null, '', url ?? tableUrl(next, line || null)) } catch (e) {}
+        return next
+      })
       setTargetsSnapshot(ids)
       setSearchActive({ label, count: ids.length })
       setPageIndex(0)
@@ -641,7 +675,10 @@ export default function TablePage() {
       showToast('error', 'Search failed')
     }
   }
-  const clearSearch = () => { setTargetsSnapshot(null); setSearchActive(null); setPageIndex(0) }
+  function clearSearch() {
+    setTargetsSnapshot(null); setSearchActive(null); setPageIndex(0); setSearchText('')
+    try { window.history.replaceState(null, '', tableUrl(filters, null)) } catch (e) {}
+  }
 
   // Bulk-action target count: explicit selection, else the whole filtered view.
   const bulkSelected = (selectedTargets?.length ?? 0) > 0
@@ -668,17 +705,6 @@ export default function TablePage() {
         >
           <SlidersHorizontal className="mr-1.5 size-3.5" />
           {filtersOpen ? 'Hide filters' : 'Filters'}
-        </button>
-        {/* "Search" beside "Filters" read as the same kind of control and was
-            easy to miss. It opens a query builder, so it says so, and both
-            carry an icon: the pair is what a reader scans, not the words. */}
-        <button
-          type="button"
-          onClick={() => setAdvancedOpen((v) => !v)}
-          className={`inline-flex h-8 items-center rounded border px-3 text-sm hover:bg-muted ${advancedOpen ? 'bg-muted' : 'bg-background'}`}
-        >
-          <SearchIcon className="mr-1.5 size-3.5" />
-          Advanced search{searchActive ? ` (${searchActive.count})` : ''}
         </button>
         <span className="text-sm text-muted-foreground tabular-nums">{total.toLocaleString()} results</span>
 
@@ -775,11 +801,11 @@ export default function TablePage() {
         </div>
       </div>
 
-      {advancedOpen && (
-        <div className="mb-4">
-          <SearchBuilder onRun={runSearch} onClear={clearSearch} activeCount={searchActive ? searchActive.count : null} />
-        </div>
-      )}
+      {/* The search line is always shown: finding one record by its id or
+          accession is the commonest reason to open this page. */}
+      <div className="mb-4">
+        <SearchBuilder initialText={searchText} onRun={runSearch} onClear={clearSearch} activeCount={searchActive ? searchActive.count : null} />
+      </div>
 
       <div className="mb-4 space-y-3">
         <Accordion type="single" collapsible value={mapOpen ? "map" : ""} onValueChange={(v) => setMapOpen(v === "map")}>
@@ -827,6 +853,11 @@ export default function TablePage() {
                 initialHosts={filters.hosts}
                 initialCountries={filters.countries}
                 initialEnvironments={filters.environments}
+                initialGenera={filters.genera}
+                initialSpecies={filters.species}
+                initialLocations={filters.locations}
+                initialReplicons={filters.replicons}
+                initialAnnotation={filters.annotation}
                 initialYearMin={filters.yearMin}
                 initialYearMax={filters.yearMax}
                 initialAnnotatedOnly={filters.annotatedOnly}

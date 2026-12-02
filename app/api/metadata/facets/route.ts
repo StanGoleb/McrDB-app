@@ -88,6 +88,9 @@ export async function GET(request: Request) {
     const genera = facet('mcrdb_genus', 'genus').sort(byName)
     const species = facet('mcrdb_species', 'species').sort(byName)
     const countries = facet('src_country', 'country').sort(byName)
+    // The curated common name (pig, chicken, human), the column the host
+    // filter matches on.
+    const hostValues = facet('mcrdb_host_common', 'host').sort(byName)
 
     // Location and replicon are properties of the contig, not of the protein
     // record, so they are counted over contigs rather than over records and are
@@ -135,6 +138,7 @@ export async function GET(request: Request) {
       genera,
       species,
       countries,
+      hosts: hostValues,
       locations: locations.sort(byName),
       replicons,
       year_min: yr?.min ?? null,

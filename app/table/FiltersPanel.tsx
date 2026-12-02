@@ -35,6 +35,11 @@ type Props = {
   initialHosts?: string[] | null
   initialCountries?: string[] | null
   initialEnvironments?: string[] | null
+  initialGenera?: string[] | null
+  initialSpecies?: string[] | null
+  initialLocations?: string[] | null
+  initialReplicons?: string[] | null
+  initialAnnotation?: string[] | null
   initialYearMin?: number | null
   initialYearMax?: number | null
   initialAnnotatedOnly?: boolean
@@ -70,25 +75,25 @@ const ANNOTATION_OPTIONS = [
   { value: 'candidate', label: 'Candidate', example: 'mcr?', hint: 'The source does not call it mcr; it was found by the reference search.' },
 ]
 
-export default function FiltersPanel({ initialFamilies = null, initialSubfamilies = null, initialHosts = null, initialCountries = null, initialEnvironments = null, initialYearMin = null, initialYearMax = null, initialAnnotatedOnly = true, initialSimilarityEnabled = false, initialPidentMin = DEFAULT_PIDENT_MIN, initialQcovMin = DEFAULT_QCOV_MIN, onApplyAction }: Props) {
+export default function FiltersPanel({ initialFamilies = null, initialSubfamilies = null, initialHosts = null, initialCountries = null, initialEnvironments = null, initialGenera = null, initialSpecies = null, initialLocations = null, initialReplicons = null, initialAnnotation = null, initialYearMin = null, initialYearMax = null, initialAnnotatedOnly = true, initialSimilarityEnabled = false, initialPidentMin = DEFAULT_PIDENT_MIN, initialQcovMin = DEFAULT_QCOV_MIN, onApplyAction }: Props) {
   const [indexMap, setIndexMap] = useState<Record<string, string[]>>({})
   const [families, setFamilies] = useState<string[]>([])
   const [selectedFamilies, setSelectedFamilies] = useState<string[]>(initialFamilies ?? [])
   const [selectedSubfamilies, setSelectedSubfamilies] = useState<string[]>(initialSubfamilies ?? [])
-  const [hosts, setHosts] = useState<string[]>([])
-  const [hostsFailed, setHostsFailed] = useState(false)
+  const [hosts, setHosts] = useState<Facet[]>([])
+  const [hostQuery, setHostQuery] = useState('')
   const [selectedHosts, setSelectedHosts] = useState<string[]>(initialHosts ?? [])
   const [environments, setEnvironments] = useState<Facet[]>([])
   const [genera, setGenera] = useState<Facet[]>([])
-  const [selectedGenera, setSelectedGenera] = useState<string[]>([])
+  const [selectedGenera, setSelectedGenera] = useState<string[]>(initialGenera ?? [])
   const [speciesList, setSpeciesList] = useState<Facet[]>([])
-  const [selectedSpecies, setSelectedSpecies] = useState<string[]>([])
+  const [selectedSpecies, setSelectedSpecies] = useState<string[]>(initialSpecies ?? [])
   const [countries, setCountries] = useState<Facet[]>([])
   const [selectedCountries, setSelectedCountries] = useState<string[]>(initialCountries ?? [])
   const [locations, setLocations] = useState<Facet[]>([])
-  const [selectedLocations, setSelectedLocations] = useState<string[]>([])
+  const [selectedLocations, setSelectedLocations] = useState<string[]>(initialLocations ?? [])
   const [replicons, setReplicons] = useState<Facet[]>([])
-  const [selectedReplicons, setSelectedReplicons] = useState<string[]>([])
+  const [selectedReplicons, setSelectedReplicons] = useState<string[]>(initialReplicons ?? [])
   // Location and replicon are useful but niche; keeping them folded away stops
   // the panel from turning into a wall of controls.
   const [showAll, setShowAll] = useState(false)
@@ -103,7 +108,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
   const [qcovMin, setQcovMin] = useState<number>(initialQcovMin)
   const [annotatedOnly, setAnnotatedOnly] = useState<boolean>(initialAnnotatedOnly)
   // Which of the four annotation states to show. Empty means all of them.
-  const [annotation, setAnnotation] = useState<string[]>([])
+  const [annotation, setAnnotation] = useState<string[]>(initialAnnotation ?? [])
   const [similarityEnabled, setSimilarityEnabled] = useState<boolean>(initialSimilarityEnabled)
   const router = useRouter()
 
@@ -144,6 +149,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
         setGenera(vals('genera'))
         setSpeciesList(vals('species'))
         setCountries(vals('countries'))
+        setHosts(vals('hosts'))
         setLocations(vals('locations'))
         setReplicons(vals('replicons'))
         setYearRange({ min: d?.year_min ?? null, max: d?.year_max ?? null })
@@ -180,20 +186,6 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
     return () => { mounted = false }
   }, [])
 
-  useEffect(() => {
-    let mounted = true
-    ;(async () => {
-      try {
-        const r = await fetch('/api/proteins/hosts')
-        if (!r.ok) { setHostsFailed(true); return }
-        const d = await r.json()
-        if (!mounted) return
-        if (Array.isArray(d)) setHosts(d)
-      } catch (e) {}
-    })()
-    return () => { mounted = false }
-  }, [])
-
   // derived subfamilies for the selected families - always visible
   const subfamilies = (() => {
     const s = new Set<string>()
@@ -220,12 +212,18 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
   const initHostsKey = (initialHosts ?? []).join('|')
   const initCountriesKey = (initialCountries ?? []).join('|')
   const initEnvironmentsKey = (initialEnvironments ?? []).join('|')
+  const initRestKey = [initialGenera, initialSpecies, initialLocations, initialReplicons, initialAnnotation].map((v) => (v ?? []).join('|')).join('/')
   useEffect(() => {
     setSelectedFamilies(initialFamilies ?? [])
     setSelectedSubfamilies(initialSubfamilies ?? [])
     setSelectedHosts(initialHosts ?? [])
     setSelectedCountries(initialCountries ?? [])
     setSelectedEnvironments(initialEnvironments ?? [])
+    setSelectedGenera(initialGenera ?? [])
+    setSelectedSpecies(initialSpecies ?? [])
+    setSelectedLocations(initialLocations ?? [])
+    setSelectedReplicons(initialReplicons ?? [])
+    setAnnotation(initialAnnotation ?? [])
     setYearMin(initialYearMin ?? null)
     setYearMax(initialYearMax ?? null)
     setAnnotatedOnly(initialAnnotatedOnly)
@@ -233,7 +231,7 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
     setPidentMin(initialPidentMin)
     setQcovMin(initialQcovMin)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initFamiliesKey, initSubfamiliesKey, initHostsKey, initCountriesKey, initEnvironmentsKey, initialYearMin, initialYearMax, initialAnnotatedOnly, initialSimilarityEnabled, initialPidentMin, initialQcovMin])
+  }, [initFamiliesKey, initSubfamiliesKey, initHostsKey, initCountriesKey, initEnvironmentsKey, initRestKey, initialYearMin, initialYearMax, initialAnnotatedOnly, initialSimilarityEnabled, initialPidentMin, initialQcovMin])
 
   // when family/subfamily selection changes, fetch slider defaults
   useEffect(() => {
@@ -464,6 +462,30 @@ export default function FiltersPanel({ initialFamilies = null, initialSubfamilie
                     <span className="italic">{g.value}</span>{' '}
                     <span className="text-xs text-muted-foreground tabular-nums">({g.count.toLocaleString()})</span>
                   </span>
+                </label>
+              ))}
+            </PopoverContent>
+          </Popover>
+
+          <label className="text-sm text-muted-foreground mt-3 mb-1">Host</label>
+          <Popover>
+            <PopoverTrigger>
+              <div className="border-input rounded-md border px-3 py-2 text-sm w-full flex items-center justify-between">
+                <div className="truncate">{selectedHosts.length ? selectedHosts.join(', ') : 'any'}</div>
+                <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+              </div>
+            </PopoverTrigger>
+            <PopoverContent className="rounded border bg-background p-2 max-h-64 overflow-auto w-64">
+              <input
+                value={hostQuery}
+                onChange={(e) => setHostQuery(e.target.value)}
+                placeholder="Find a host"
+                className="border-input mb-2 w-full rounded-md border px-2 py-1 text-sm"
+              />
+              {hosts.filter((h) => h.value.toLowerCase().includes(hostQuery.toLowerCase())).map((h) => (
+                <label key={h.value} className="flex items-center gap-2 py-1">
+                  <Checkbox checked={selectedHosts.includes(h.value)} onCheckedChange={(v: any) => toggle(selectedHosts, setSelectedHosts, h.value, Boolean(v))} />
+                  <FacetLabel f={h} />
                 </label>
               ))}
             </PopoverContent>

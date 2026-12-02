@@ -49,18 +49,21 @@ function rowsToConditions(rows: Row[]): Condition[] {
   return out
 }
 
-export default function SearchBuilder({ onRun, onClear, activeCount }: {
-  onRun: (conditions: Condition[], label: string) => void
+export default function SearchBuilder({ initialText = "", onRun, onClear, activeCount }: {
+  initialText?: string
+  onRun: (conditions: Condition[], label: string, line?: string) => void
   onClear: () => void
   activeCount: number | null
 }) {
-  const [text, setText] = React.useState("")
+  const [text, setText] = React.useState(initialText)
+  // The table hands in ?q= from the URL after mounting, and "" when cleared.
+  React.useEffect(() => { setText(initialText) }, [initialText])
   const [advanced, setAdvanced] = React.useState(false)
   const [rows, setRows] = React.useState<Row[]>([emptyRow()])
 
   const runLine = () => {
     const conds = parseSmartQuery(text)
-    onRun(conds, text.trim())
+    onRun(conds, text.trim(), text.trim())
   }
   const runBuilder = () => {
     const conds = rowsToConditions(rows)
