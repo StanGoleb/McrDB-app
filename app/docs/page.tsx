@@ -162,9 +162,9 @@ export default function DocsPage() {
 
             <h3 className="mt-4 text-sm font-medium text-foreground">Search</h3>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-              The search, opened with the <span className="font-medium text-foreground">Search</span> control above the
-              table, accepts either a typed query or a structured builder. Typed terms are matched against all indexed
-              text fields and combined conjunctively. A term may be restricted to a single field with
+              The search box above the table accepts either a typed query or a structured builder. Typed terms are
+              matched against all indexed text fields and combined conjunctively; an MCRDB id or a protein, nucleotide
+              or assembly accession, with or without its version, finds its record. A term may be restricted to a single field with
               <span className="font-mono"> field:value</span> or <span className="font-mono">[Field] value</span>.
               Supported fields are <span className="font-mono">organism, strain, host, environment, country,
               family, subfamily, product, accession</span> and <span className="font-mono">year</span>. Terms may be
@@ -172,13 +172,14 @@ export default function DocsPage() {
               <span className="font-mono"> NOT</span>.
             </p>
             <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground leading-relaxed list-disc pl-5">
+              <li><span className="font-mono">NZ_MG598814</span> returns the record on that contig.</li>
               <li><span className="font-mono">coli Peru</span> returns records matching both terms across any field.</li>
               <li><span className="font-mono">organism:klebsiella host:chicken</span> returns Klebsiella records whose host is chicken.</li>
               <li><span className="font-mono">[Country] China AND [MCR family] mcr-1</span> returns mcr-1 records from China.</li>
               <li><span className="font-mono">host:pig AND NOT country:China</span> returns records whose host is pig, excluding those from China.</li>
             </ul>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-              The <span className="font-medium text-foreground">Advanced</span> builder within the search expresses the
+              The <span className="font-medium text-foreground">Query builder</span> beside the search expresses the
               same query without syntax: each row specifies a field, an operator (<span className="font-mono">contains</span>
               or <span className="font-mono">is</span> for text fields; <span className="font-mono">between</span> or
               <span className="font-mono"> is</span> for collection year), an optional <span className="font-mono">NOT</span>,

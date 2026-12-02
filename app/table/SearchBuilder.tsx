@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Button } from "@/components/ui/button"
+import { Hint } from "@/components/ui/hint"
 import { parseSmartQuery, type Condition } from "@/lib/server/query"
 
 // Fields offered in the builder (label -> field key). 'any' = all text fields.
@@ -81,9 +82,15 @@ export default function SearchBuilder({ initialText = "", onRun, onClear, active
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") runLine() }}
-          placeholder='Search - e.g.  organism:coli AND NOT host:pig   (or  [Organism] Escherichia coli)'
+          placeholder="Search by MCRDB id, accession, organism, host, country…"
           className="h-9 px-3 rounded border bg-background text-sm flex-1"
         />
+        {/* The syntax sits one gesture away, as in the filter panel, rather
+            than as a paragraph under the box. */}
+        <Hint href="/docs#filters">
+          Words match any field; an MCRDB id or an accession finds its record. Narrow a word to one field with
+          field:value (host:pig, country:China, family:mcr-1) and combine with AND, OR, NOT.
+        </Hint>
         <Button size="sm" onClick={runLine}>Search</Button>
         <Button size="sm" variant="outline" className="dark:bg-slate-700 dark:text-slate-200" onClick={() => setAdvanced((v) => !v)}>
           {advanced ? "Hide query builder" : "Query builder"}
@@ -95,12 +102,6 @@ export default function SearchBuilder({ initialText = "", onRun, onClear, active
         ) : null}
       </div>
 
-      <p className="text-xs text-muted-foreground">
-        Tag a field with <span className="font-mono">[Field]</span> or <span className="font-mono">field:value</span> (organism, strain,
-        host, environment, country, family, subfamily, product, accession, year). Untagged words search all fields, and an MCRDB id or any protein, nucleotide or assembly accession (with or without its version) finds its record.
-        Combine terms with <span className="font-mono">AND</span> / <span className="font-mono">OR</span> /
-        <span className="font-mono"> NOT</span> (e.g. <span className="font-mono">coli AND NOT host:pig</span>).
-      </p>
 
       {advanced && (
         <div className="rounded border border-border p-2 space-y-2">
