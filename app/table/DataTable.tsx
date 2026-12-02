@@ -131,15 +131,17 @@ export default function DataTable({ data, visibleColumns, total, pageIndex, page
       // nucleotide accession was plain text.
       //
       // src_protein_accession is not unique: an IPG accession can stand for
-      // thousands of records, so its internal link lands on one of them. That page
-      // states the count and links to the rest, which is where the ambiguity is
-      // resolved rather than hidden by refusing to link at all.
+      // thousands of records, so it opens the list of every record carrying that
+      // protein (the table, searched for it) rather than an arbitrary one of them.
+      // The record itself is one click away on its MCRDB id.
       if (k === 'src_protein_accession' || k === 'src_assembly_accession' || k === 'src_nucleotide_accession') {
         const internal = (val: string, row: any): string | null => {
-          if (k === 'src_protein_accession') return `/proteins/${encodeURIComponent(val)}`
+          if (k === 'src_protein_accession') return `/table?accession=${encodeURIComponent(val)}`
           if (k === 'src_assembly_accession') return `/genomes/${encodeURIComponent(val)}`
           const asm = row?.src_assembly_accession
-          return asm ? `/genomes/${encodeURIComponent(String(asm))}?contig=${encodeURIComponent(val)}` : null
+          if (asm) return `/genomes/${encodeURIComponent(String(asm))}?contig=${encodeURIComponent(val)}`
+          // A contig without an assembly is drawn on the record's own page.
+          return row?.mcrdb_id ? `/proteins/${encodeURIComponent(String(row.mcrdb_id))}#contig` : null
         }
         const ncbi = (val: string): string => {
           const path = k === 'src_protein_accession' ? 'protein'
@@ -155,7 +157,10 @@ export default function DataTable({ data, visibleColumns, total, pageIndex, page
             const href = internal(String(val), info.row.original)
             return (
               <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
-                {href ? (
+                {href?.startsWith('/table') ? (
+                  // A full load: the table reads its URL only when it mounts.
+                  <a className="font-mono text-xs text-primary underline-offset-4 hover:underline" href={href} title="All records carrying this protein">{val}</a>
+                ) : href ? (
                   <Link className="font-mono text-xs text-primary underline-offset-4 hover:underline" href={href}>{val}</Link>
                 ) : (
                   <span className="font-mono text-xs">{val}</span>

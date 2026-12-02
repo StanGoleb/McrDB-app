@@ -94,7 +94,7 @@ export default function GroupSynteny({ variants, colorOf, groupId }: { variants:
                     </span>
                     <span className="truncate text-[9px] text-muted-foreground" title={`${v.contig} (${v.assembly})`}>
                       drawn from{' '}
-                      <Link href={`/genomes/${encodeURIComponent(v.assembly)}`} className="font-mono text-primary underline-offset-2 hover:underline">
+                      <Link href={v.assembly ? `/genomes/${encodeURIComponent(v.assembly)}` : `/table?q=${encodeURIComponent(v.contig)}`} className="font-mono text-primary underline-offset-2 hover:underline">
                         {v.contig}
                       </Link>
                     </span>

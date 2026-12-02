@@ -52,10 +52,10 @@ export async function GET(_request: Request, context: any) {
     const viaMcrIndex = hasMcrContigIndex(db) ? 'AND c.has_mcr = 1' : ''
     const items = db
       .prepare(
-        `SELECT contig, assembly, mcr_family, mcr_subfamily, closest_subfamily,
+        `SELECT contig, assembly, mcr_family, mcr_subfamily, closest_subfamily, protein_key,
                 length, genomad_classification, mob_rep_type, mcr_genes_count
          FROM (
-           SELECT cv.contig, cv.assembly, h.mcr_family, h.mcr_subfamily, h.closest_subfamily,
+           SELECT cv.contig, cv.assembly, h.mcr_family, h.mcr_subfamily, h.closest_subfamily, h.protein_key,
                   c.length, c.genomad_classification, c.mob_rep_type, c.mcr_genes_count,
                   MIN(h.rowid) AS first_hit
            FROM contig_variant cv

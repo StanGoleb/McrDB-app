@@ -7,7 +7,7 @@ import { useParams } from 'next/navigation'
 import BackLink from '@/app/components/BackLink'
 
 type Item = {
-  contig: string; assembly: string
+  contig: string; assembly: string; protein_key: string | null
   mcr_family: string | null; mcr_subfamily: string | null; closest_subfamily: string | null
   length: number | null; genomad_classification: string | null
   mob_rep_type: string | null; mcr_genes_count: number | null
@@ -72,16 +72,22 @@ export default function VariantContigsPage() {
                 {data.items.map((m) => (
                   <tr key={m.contig} className="border-t">
                     <td className="px-3 py-1.5">
-                      <Link className="font-mono text-xs text-primary underline-offset-4 hover:underline" href={`/genomes/${encodeURIComponent(m.assembly)}`}>
-                        {m.assembly}
-                      </Link>
+                      {m.assembly ? (
+                        <Link className="font-mono text-xs text-primary underline-offset-4 hover:underline" href={`/genomes/${encodeURIComponent(m.assembly)}`}>
+                          {m.assembly}
+                        </Link>
+                      ) : '-'}
                     </td>
                     {/* The contig opens its assembly on that contig, the same route a
                         protein record uses, instead of leaving the reader to find it. */}
                     <td className="px-3 py-1.5">
                       <Link
                         className="font-mono text-xs text-primary underline-offset-4 hover:underline"
-                        href={`/genomes/${encodeURIComponent(m.assembly)}?contig=${encodeURIComponent(m.contig)}`}
+                        // A contig deposited without an assembly (a plasmid, mostly) is
+                        // shown on its mcr record instead.
+                        href={m.assembly || !m.protein_key
+                          ? `/genomes/${encodeURIComponent(m.assembly)}?contig=${encodeURIComponent(m.contig)}`
+                          : `/proteins/${encodeURIComponent(m.protein_key)}#contig`}
                       >
                         {m.contig}
                       </Link>
