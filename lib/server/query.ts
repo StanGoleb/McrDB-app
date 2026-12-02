@@ -24,7 +24,6 @@ const TEXT_COLUMNS: Record<string, string> = {
   host: 'mcrdb_host_common',
   product: 'src_product_name',
   country: 'src_country',
-  accession: 'src_protein_accession',
 }
 const EXACT_COLUMNS: Record<string, string> = {
   // Kept so a bookmarked URL from before the field was withdrawn still resolves
@@ -37,6 +36,12 @@ const EXACT_COLUMNS: Record<string, string> = {
   species: 'mcrdb_species',
 }
 const ANY_COLUMNS = ['src_organism', 'src_strain', 'mcrdb_host_common', 'src_product_name', 'src_country', 'src_mcr_subfamily']
+
+// A record is identified by its MCRDB id and by the protein, nucleotide and
+// assembly accessions it came from; the merged source records keep the full
+// lists as JSON arrays of strings.
+const ACCESSION_COLUMNS = ['src_protein_accession', 'src_nucleotide_accession', 'src_assembly_accession']
+const ACCESSION_LIST_COLUMNS = ['mcrdb_source_protein_accessions', 'mcrdb_source_nucleotide_accessions']
 
 // fields offered in the UI (smart line tags + builder dropdown)
 export const QUERY_FIELDS = [
@@ -85,6 +90,54 @@ function likeAnd(cols: string[], value: string, params: any[]): string {
   return `(${perWord.join(' AND ')})`
 }
 
+// Exact identifier match. Accessions are matched with or without their version
+// suffix (NZ_MG598814 finds NZ_MG598814.1); LIKE is case-insensitive in SQLite.
+function identifierMatch(term: string, params: any[], withId: boolean): string {
+  const t = escapeLikeTerm(term)
+  const ors: string[] = []
+  if (withId) { ors.push(`mcrdb_id LIKE ? ESCAPE '\\'`); params.push(t) }
+  for (const c of ACCESSION_COLUMNS) {
+    ors.push(`${c} LIKE ? ESCAPE '\\' OR ${c} LIKE ? ESCAPE '\\'`)
+    params.push(t, `${t}.%`)
+  }
+  for (const c of ACCESSION_LIST_COLUMNS) {
+    ors.push(`${c} LIKE ? ESCAPE '\\' OR ${c} LIKE ? ESCAPE '\\'`)
+    params.push(`%"${t}"%`, `%"${t}.%`)
+  }
+  return `(${ors.join(' OR ')})`
+}
+
+// Free text: every word must match a descriptive field by substring or be one
+// of the record's identifiers. Identifiers are matched exactly rather than by
+// substring, so a word like "mcr" does not hit every MCRDB-P... id.
+function anyClause(value: string, params: any[]): string {
+  const words = value.trim().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return '1=1'
+  const perWord = words.map((w) => {
+    const ors = ANY_COLUMNS.map((c) => `LOWER(${c}) LIKE '%' || LOWER(?) || '%' ESCAPE '\\'`).join(' OR ')
+    for (const _ of ANY_COLUMNS) params.push(escapeLikeTerm(w))
+    return `(${ors} OR ${identifierMatch(w, params, true)})`
+  })
+  return `(${perWord.join(' AND ')})`
+}
+
+// The accession field covers every accession a record carries. 'contains'
+// matches substrings (e.g. a prefix such as GCA_0322); 'is' and 'in' match
+// whole accessions, version suffix optional.
+function accessionClause(c: Condition, val: string, params: any[]): string {
+  if (c.op === 'is' || c.op === 'in') {
+    const vals = c.op === 'in' ? splitVals(val) : [val]
+    return `(${vals.map((v) => identifierMatch(v, params, false)).join(' OR ')})`
+  }
+  const words = val.split(/\s+/).filter(Boolean)
+  const perWord = words.map((w) => {
+    const cols = [...ACCESSION_COLUMNS, ...ACCESSION_LIST_COLUMNS]
+    for (const _ of cols) params.push(escapeLikeTerm(w))
+    return `(${cols.map((col) => `${col} LIKE '%' || ? || '%' ESCAPE '\\'`).join(' OR ')})`
+  })
+  return `(${perWord.join(' AND ')})`
+}
+
 function compileOne(c: Condition, params: any[], unknown: string[]): string | null {
   const field = (c.field || 'any').toLowerCase()
   const val = (c.value ?? '').trim()
@@ -92,7 +145,7 @@ function compileOne(c: Condition, params: any[], unknown: string[]): string | nu
 
   if (field === 'any') {
     if (!val) return null
-    sql = likeAnd(ANY_COLUMNS, val, params)
+    sql = anyClause(val, params)
   } else if (field === 'family' || field === 'subfamily') {
     if (!val) return null
     const vals = splitVals(val)
@@ -127,6 +180,9 @@ function compileOne(c: Condition, params: any[], unknown: string[]): string | nu
     const a = inClause('mcrdb_id', vals, p1), b = inClause('src_protein_accession', vals, p2)
     params.push(...p1, ...p2)
     sql = `(${a} OR ${b})`
+  } else if (field === 'accession') {
+    if (!val) return null
+    sql = accessionClause(c, val, params)
   } else if (EXACT_COLUMNS[field]) {
     if (!val) return null
     sql = inClause(EXACT_COLUMNS[field], splitVals(val), params)
@@ -185,7 +241,7 @@ function normaliseCondition(c: any, invalid: string[]): Condition | null {
     return null
   }
   // Only free-text matching splits into per-word LIKE scans; 'in' / 'is' do not.
-  const wordMatch = field === 'any' || (field in TEXT_COLUMNS && c.op !== 'in' && c.op !== 'is')
+  const wordMatch = field === 'any' || ((field in TEXT_COLUMNS || field === 'accession') && c.op !== 'in' && c.op !== 'is')
   if (wordMatch && value && value.trim().split(/\s+/).length > MAX_WORDS) {
     invalid.push(`${c.field}: more than ${MAX_WORDS} words`)
     return null
